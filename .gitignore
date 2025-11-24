@@ -1,0 +1,6 @@
+data/**
+keys/**
+logs/**
+debug/**
+testdata/**
+.DS_Store

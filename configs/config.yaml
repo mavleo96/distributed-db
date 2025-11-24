@@ -1,0 +1,40 @@
+nodes:
+  n1:
+    id: "n1"
+    clusterid: "c1"
+    address: "localhost:5001"
+  n2:
+    id: "n2"
+    clusterid: "c1"
+    address: "localhost:5002"
+  n3:
+    id: "n3"
+    clusterid: "c1"
+    address: "localhost:5003"
+  n4:
+    id: "n4"
+    clusterid: "c2"
+    address: "localhost:5004"
+  n5:
+    id: "n5"
+    clusterid: "c2"
+    address: "localhost:5005"
+  n6:
+    id: "n6"
+    clusterid: "c2"
+    address: "localhost:5006"
+  n7:
+    id: "n7"
+    clusterid: "c3"
+    address: "localhost:5007"
+  n8:
+    id: "n8"
+    clusterid: "c3"
+    address: "localhost:5008"
+  n9:
+    id: "n9"
+    clusterid: "c3"
+    address: "localhost:5009"
+
+db_dir: ./data
+init_balance: 10
