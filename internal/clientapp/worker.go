@@ -1,0 +1,146 @@
+package clientapp
+
+import (
+	"context"
+	"sync"
+
+	log "github.com/sirupsen/logrus"
+)
+
+// WorkerPool is a simple goroutine worker pool to process data
+// Implementation Details:
+// Worker pool is created with input number of workers, main context, and process function.
+// Workers are started in a goroutine and receive data from a channel. Workers send a signal to a channel when they complete a work.
+// WorkerPool lifecycle is managed by the derived context and wait group. Active count is used to track the number of active workers.
+
+// WorkerPool is a pool of workers that can be used to process data
+type WorkerPool struct {
+	mutex       sync.Mutex
+	mainCtx     context.Context
+	workers     int64
+	workerChMap map[int64]chan any
+	signalCh    chan int64
+	activeCount int64
+	process     func(any) (any, error)
+	wg          sync.WaitGroup
+	ctx         context.Context
+	cancel      context.CancelFunc
+}
+
+// GetWorkerCh returns the worker channel to send data to a given worker ID
+func (wp *WorkerPool) GetWorkerCh(workerID int64) chan<- any {
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+	return wp.workerChMap[workerID]
+}
+
+// GetSignalCh returns the signal channel to receive signals from workers
+func (wp *WorkerPool) GetSignalCh() <-chan int64 {
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+	return wp.signalCh
+}
+
+// GetActiveCount returns the active count
+func (wp *WorkerPool) GetActiveCount() int64 {
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+	return wp.activeCount
+}
+
+// IncrementActiveCount increments the active count
+func (wp *WorkerPool) IncrementActiveCount() {
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+	wp.activeCount++
+}
+
+// DecrementActiveCount decrements the active count
+func (wp *WorkerPool) DecrementActiveCount() {
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+	wp.activeCount--
+}
+
+// Work is a worker function that receives data from a worker channel and sends a signal to a signal channel
+func (wp *WorkerPool) Work(ctx context.Context, workerID int64) {
+	// Signal ready
+	wp.signalCh <- workerID
+
+	for {
+		select {
+		case <-ctx.Done():
+			log.Infof("Worker %d exiting\n", workerID)
+			return
+		case data := <-wp.workerChMap[workerID]:
+			wp.IncrementActiveCount()
+			_, err := wp.process(data)
+			if err != nil {
+				log.Errorf("Worker %d error: %s\n", workerID, err)
+			}
+			wp.DecrementActiveCount()
+			wp.signalCh <- workerID
+		}
+	}
+}
+
+// Start starts the worker pool
+func (wp *WorkerPool) Start() {
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+
+	// Start workers
+	for i := range wp.workers {
+		wp.wg.Go(func() { wp.Work(wp.ctx, int64(i)) })
+	}
+}
+
+// Stop stops the worker pool
+func (wp *WorkerPool) Stop() {
+	// Stop workers
+	wp.cancel()
+	wp.wg.Wait()
+
+	// Reset context and cancel function
+	wp.ctx, wp.cancel = context.WithCancel(context.Background())
+}
+
+// Close closes the worker pool
+func (wp *WorkerPool) Close() {
+	wp.Stop()
+
+	// Close channels
+	for _, workerCh := range wp.workerChMap {
+		close(workerCh)
+	}
+	close(wp.signalCh)
+}
+
+// NewWorkerPool creates a new worker pool
+func NewWorkerPool(ctx context.Context, workers int64, process func(any) (any, error)) *WorkerPool {
+	// Create a context for the worker pool
+	ctx, cancel := context.WithCancel(ctx)
+
+	// Create a channel to send data to each worker
+	workerChMap := make(map[int64]chan any)
+	for i := range workers {
+		workerChMap[i] = make(chan any)
+	}
+
+	// Create a common signal channel for all workers; workers will send their worker ID when they complete a work
+	signalCh := make(chan int64)
+
+	// Create a new worker pool
+	return &WorkerPool{
+		mutex:       sync.Mutex{},
+		mainCtx:     ctx,
+		workers:     workers,
+		workerChMap: workerChMap,
+		signalCh:    signalCh,
+		activeCount: 0,
+		process:     process,
+		wg:          sync.WaitGroup{},
+		ctx:         ctx,
+		cancel:      cancel,
+	}
+}
