@@ -16,7 +16,6 @@ import (
 // WorkerPool is a pool of workers that can be used to process data
 type WorkerPool struct {
 	mutex       sync.Mutex
-	mainCtx     context.Context
 	workers     int64
 	workerChMap map[int64]chan any
 	signalCh    chan int64
@@ -63,20 +62,20 @@ func (wp *WorkerPool) DecrementActiveCount() {
 }
 
 // Work is a worker function that receives data from a worker channel and sends a signal to a signal channel
-func (wp *WorkerPool) Work(ctx context.Context, workerID int64) {
+func (wp *WorkerPool) Work(workerID int64) {
 	// Signal ready
 	wp.signalCh <- workerID
 
 	for {
 		select {
-		case <-ctx.Done():
-			log.Infof("Worker %d exiting\n", workerID)
+		case <-wp.ctx.Done():
+			log.Infof("Worker %d: Context done. Exiting...", workerID)
 			return
 		case data := <-wp.workerChMap[workerID]:
 			wp.IncrementActiveCount()
 			_, err := wp.process(data)
 			if err != nil {
-				log.Errorf("Worker %d error: %s\n", workerID, err)
+				log.Errorf("Worker %d: Error: %s", workerID, err)
 			}
 			wp.DecrementActiveCount()
 			wp.signalCh <- workerID
@@ -91,35 +90,44 @@ func (wp *WorkerPool) Start() {
 
 	// Start workers
 	for i := range wp.workers {
-		wp.wg.Go(func() { wp.Work(wp.ctx, int64(i)) })
+		log.Infof("WorkerPool: Starting worker %d...", i)
+		wp.wg.Go(func() { wp.Work(int64(i)) })
 	}
 }
 
 // Stop stops the worker pool
 func (wp *WorkerPool) Stop() {
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
 	// Stop workers
 	wp.cancel()
 	wp.wg.Wait()
 
 	// Reset context and cancel function
 	wp.ctx, wp.cancel = context.WithCancel(context.Background())
+	log.Infof("WorkerPool: Worker pool stopped and context reset")
 }
 
 // Close closes the worker pool
 func (wp *WorkerPool) Close() {
-	wp.Stop()
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+	// Cancel context and wait for workers to complete
+	wp.cancel()
+	wp.wg.Wait()
 
 	// Close channels
 	for _, workerCh := range wp.workerChMap {
 		close(workerCh)
 	}
 	close(wp.signalCh)
+	log.Infof("WorkerPool: Worker pool closed")
 }
 
 // NewWorkerPool creates a new worker pool
-func NewWorkerPool(ctx context.Context, workers int64, process func(any) (any, error)) *WorkerPool {
+func NewWorkerPool(workers int64, process func(any) (any, error)) *WorkerPool {
 	// Create a context for the worker pool
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(context.Background())
 
 	// Create a channel to send data to each worker
 	workerChMap := make(map[int64]chan any)
@@ -133,7 +141,6 @@ func NewWorkerPool(ctx context.Context, workers int64, process func(any) (any, e
 	// Create a new worker pool
 	return &WorkerPool{
 		mutex:       sync.Mutex{},
-		mainCtx:     ctx,
 		workers:     workers,
 		workerChMap: workerChMap,
 		signalCh:    signalCh,
