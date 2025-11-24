@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -73,10 +74,11 @@ func (wp *WorkerPool) Work(workerID int64) {
 			return
 		case data := <-wp.workerChMap[workerID]:
 			wp.IncrementActiveCount()
-			_, err := wp.process(data)
+			response, err := wp.process(data)
 			if err != nil {
 				log.Errorf("Worker %d: Error: %s", workerID, err)
 			}
+			log.Infof("Worker %d: %s <- %s", workerID, data.(*bankpb.Transaction).String(), response.(*bankpb.TransactionResponse).String())
 			wp.DecrementActiveCount()
 			wp.signalCh <- workerID
 		}

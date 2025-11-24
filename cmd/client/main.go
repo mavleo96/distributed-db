@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"flag"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/clientapp"
 	"github.com/mavleo96/2pc-mavleo96/internal/config"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
+	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 )
 
 func main() {
@@ -27,11 +29,17 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// fmt.Println(cfg)
+	fmt.Println(cfg)
 
-	// Create map of node structs
+	// Create map of cluster structs
 	// Note: this object is shared by clients
-	nodeMap, err := models.GetNodeMap(cfg.Nodes)
+	clusterMap, err := models.GetClusterMap(cfg.Nodes, cfg.Accounts)
+	log.Infof("Cluster map: %v", clusterMap)
+	if err != nil {
+		log.Fatal(err)
+	}
+	nodeMap, err := utils.MergeMaps(utils.Values(clusterMap)...)
+	log.Infof("Node map: %v", nodeMap)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -66,7 +74,7 @@ func main() {
 	defer cancel()
 	testSetCh := make(chan clientapp.TestSet)
 	wg := sync.WaitGroup{}
-	wg.Go(func() { clientapp.Coordinator(ctx, *workers, nodeMap, testSetCh) })
+	wg.Go(func() { clientapp.Coordinator(ctx, *workers, clusterMap, testSetCh) })
 
 	// Main interaction loop
 	// This loop is used to interact with the user and execute commands

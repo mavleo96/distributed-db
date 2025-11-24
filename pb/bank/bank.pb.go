@@ -236,7 +236,10 @@ const file_bank_proto_rawDesc = "" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +
 	"\x06sender\x18\x02 \x01(\x03R\x06sender\x12\x1a\n" +
 	"\breceiver\x18\x03 \x01(\x03R\breceiver\x12\x16\n" +
-	"\x06amount\x18\x04 \x01(\x03R\x06amountB1Z/github.com/mavleo96/2pc-mavleo96/pb/bank;bankpbb\x06proto3"
+	"\x06amount\x18\x04 \x01(\x03R\x06amount2\x92\x01\n" +
+	"\bBankNode\x12B\n" +
+	"\x0fTransferRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12B\n" +
+	"\x0fReadOnlyRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponseB1Z/github.com/mavleo96/2pc-mavleo96/pb/bank;bankpbb\x06proto3"
 
 var (
 	file_bank_proto_rawDescOnce sync.Once
@@ -258,8 +261,12 @@ var file_bank_proto_goTypes = []any{
 }
 var file_bank_proto_depIdxs = []int32{
 	2, // 0: pb.TransactionRequest.transaction:type_name -> pb.Transaction
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
+	1, // 1: pb.BankNode.TransferRequest:input_type -> pb.TransactionRequest
+	1, // 2: pb.BankNode.ReadOnlyRequest:input_type -> pb.TransactionRequest
+	0, // 3: pb.BankNode.TransferRequest:output_type -> pb.TransactionResponse
+	0, // 4: pb.BankNode.ReadOnlyRequest:output_type -> pb.TransactionResponse
+	3, // [3:5] is the sub-list for method output_type
+	1, // [1:3] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -278,7 +285,7 @@ func file_bank_proto_init() {
 			NumEnums:      0,
 			NumMessages:   3,
 			NumExtensions: 0,
-			NumServices:   0,
+			NumServices:   1,
 		},
 		GoTypes:           file_bank_proto_goTypes,
 		DependencyIndexes: file_bank_proto_depIdxs,

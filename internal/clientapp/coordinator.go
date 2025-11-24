@@ -2,22 +2,50 @@ package clientapp
 
 import (
 	"context"
+	"slices"
+	"sync"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
+	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	log "github.com/sirupsen/logrus"
 )
 
-func Coordinator(ctx context.Context, workers int64, nodeMap map[string]*models.Node, testSetCh chan TestSet) {
+func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[string]*models.Node, testSetCh chan TestSet) {
+	// Initialize leader node for each cluster
+	leaderMutex := sync.Mutex{}
+	leaderNodes := make(map[string]string)
+	for clusterID, nodes := range clusterMap {
+		leaderNodes[clusterID] = utils.Min(utils.Keys(nodes))
+	}
+	log.Infof("Main: Leader nodes: %v", leaderNodes)
+
 	// Process transaction function
-	leaderNode := "n1"
 	process := func(data any) (any, error) {
 		t := data.(*bankpb.Transaction)
-		result, err := ProcessTransaction(t, nodeMap, &leaderNode)
+		sender := t.Sender
+
+		// Identify cluster and leader node
+		var leaderNode string
+		var cluster map[string]*models.Node
+		leaderMutex.Lock()
+		for cid, nid := range leaderNodes {
+			node := clusterMap[cid][nid]
+			if slices.Contains(node.Accounts, sender) {
+				leaderNode = nid
+				cluster = clusterMap[cid]
+				break
+			}
+		}
+		leaderMutex.Unlock()
+
+		// Process transaction
+		response, err := ProcessTransaction(t, cluster, leaderNode)
 		if err != nil {
+			log.Errorf("Error processing transaction: %v", err)
 			return nil, err
 		}
-		return result, nil
+		return response, nil
 	}
 
 	// Create a worker pool

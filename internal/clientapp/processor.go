@@ -1,13 +1,13 @@
 package clientapp
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
-	log "github.com/sirupsen/logrus"
 )
 
 const (
@@ -16,7 +16,7 @@ const (
 )
 
 // ProcessTransaction processes a transaction with retries and updates the leader node if leader changes
-func ProcessTransaction(t *bankpb.Transaction, nodeMap map[string]*models.Node, leaderNode *string) (int64, error) {
+func ProcessTransaction(t *bankpb.Transaction, nodeMap map[string]*models.Node, leaderNode string) (*bankpb.TransactionResponse, error) {
 	// Create a TransactionRequest with timestamp (uid) and sender
 	timestamp := time.Now().UnixMilli()
 	request := &bankpb.TransactionRequest{
@@ -37,26 +37,36 @@ retryLoop:
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				time.Sleep(200 * time.Millisecond)
-				responseCh <- &bankpb.TransactionResponse{
-					Timestamp: timestamp,
-					Sender:    request.Transaction.Sender,
-					NodeID:    *leaderNode,
-					Result:    int64(1),
+				var response *bankpb.TransactionResponse
+				var err error
+				if request.Transaction.Type == "send" {
+					response, err = (*nodeMap[leaderNode].Client).TransferRequest(context.Background(), request)
+				} else {
+					response, err = (*nodeMap[leaderNode].Client).ReadOnlyRequest(context.Background(), request)
 				}
+				if err != nil {
+					// log.Errorf("Error sending request to leader node: %v", err)
+					return
+				}
+				responseCh <- response
 			}()
 		} else {
 			for _, node := range nodeMap {
 				wg.Add(1)
 				go func(node *models.Node) {
 					defer wg.Done()
-					time.Sleep(200 * time.Millisecond)
-					responseCh <- &bankpb.TransactionResponse{
-						Timestamp: timestamp,
-						Sender:    request.Transaction.Sender,
-						NodeID:    node.ID,
-						Result:    int64(1),
+					var response *bankpb.TransactionResponse
+					var err error
+					if request.Transaction.Type == "send" {
+						response, err = (*node.Client).TransferRequest(context.Background(), request)
+					} else {
+						response, err = (*node.Client).ReadOnlyRequest(context.Background(), request)
 					}
+					if err != nil {
+						// log.Errorf("Error sending request to node: %v", err)
+						return
+					}
+					responseCh <- response
 				}(node)
 			}
 		}
@@ -68,13 +78,11 @@ retryLoop:
 		// Wait for response or timeout
 		select {
 		case <-time.After(clientTimeout):
-			log.Warnf("Retrying transaction %d after timeout", attempt)
 			continue retryLoop
 		case response := <-responseCh:
-			log.Infof("Transaction %s processed successfully", t.String())
-			return response.Result, nil
+			return response, nil
 		}
 	}
 
-	return -1, errors.New("transaction failed after max attempts")
+	return nil, errors.New("transaction failed after max attempts")
 }

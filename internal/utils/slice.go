@@ -1,6 +1,9 @@
 package utils
 
-import "cmp"
+import (
+	"cmp"
+	"errors"
+)
 
 // LastElement returns the last element of a slice of any type
 func LastElement[T any](slice []T) T {
@@ -71,4 +74,20 @@ func Values[K comparable, V any](m map[K]V) []V {
 		values = append(values, v)
 	}
 	return values
+}
+
+// MergeMaps merges multiple maps into a new map without conflicting keys
+func MergeMaps[K comparable, V any](mapsIn ...map[K]V) (map[K]V, error) {
+	res := make(map[K]V)
+
+	for _, m := range mapsIn {
+		for k, v := range m {
+			if _, exists := res[k]; exists {
+				return nil, errors.New("duplicate key")
+			}
+			res[k] = v
+		}
+	}
+
+	return res, nil
 }

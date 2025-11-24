@@ -4,6 +4,11 @@ package pb;
 
 option go_package = "github.com/mavleo96/2pc-mavleo96/pb/bank;bankpb";
 
+service BankNode {
+    rpc TransferRequest (TransactionRequest) returns (TransactionResponse);
+    rpc ReadOnlyRequest (TransactionRequest) returns (TransactionResponse);
+}
+
 // ---------- TransactionResponse ----------
 
 message TransactionResponse {
