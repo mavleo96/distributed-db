@@ -40,9 +40,9 @@ retryLoop:
 				var response *bankpb.TransactionResponse
 				var err error
 				if request.Transaction.Type == "send" {
-					response, err = (*nodeMap[leaderNode].Client).TransferRequest(context.Background(), request)
+					response, err = (*nodeMap[leaderNode].PaxosClient).TransferRequest(context.Background(), request)
 				} else {
-					response, err = (*nodeMap[leaderNode].Client).ReadOnlyRequest(context.Background(), request)
+					response, err = (*nodeMap[leaderNode].PaxosClient).ReadOnlyRequest(context.Background(), request)
 				}
 				if err != nil {
 					// log.Errorf("Error sending request to leader node: %v", err)
@@ -58,9 +58,9 @@ retryLoop:
 					var response *bankpb.TransactionResponse
 					var err error
 					if request.Transaction.Type == "send" {
-						response, err = (*node.Client).TransferRequest(context.Background(), request)
+						response, err = (*node.PaxosClient).TransferRequest(context.Background(), request)
 					} else {
-						response, err = (*node.Client).ReadOnlyRequest(context.Background(), request)
+						response, err = (*node.PaxosClient).ReadOnlyRequest(context.Background(), request)
 					}
 					if err != nil {
 						// log.Errorf("Error sending request to node: %v", err)

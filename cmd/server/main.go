@@ -14,8 +14,10 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/config"
 	"github.com/mavleo96/2pc-mavleo96/internal/database"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
+	"github.com/mavleo96/2pc-mavleo96/internal/paxos"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
 )
@@ -51,9 +53,9 @@ func main() {
 	}
 	log.Infof("Self node configuration: %s", selfNode.ID)
 	clusterPeerNodes := make(map[string]*models.Node)
-	for _, node := range clusterMap[selfNode.ClusterID] {
-		if node.ID != *id {
-			clusterPeerNodes[node.ID] = node
+	for nodeID, node := range clusterMap[selfNode.ClusterID] {
+		if nodeID != selfNode.ID {
+			clusterPeerNodes[nodeID] = node
 		}
 	}
 
@@ -61,7 +63,8 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	serverData, err := CreateServer(selfNode, clusterPeerNodes, cfg.DBDir, cfg.InitBalance, ctx)
+	// serverData, err := CreateServer(selfNode, clusterPeerNodes, cfg.DBDir, cfg.InitBalance, ctx)
+	serverData, err := CreatePaxosServer(selfNode, clusterPeerNodes, cfg.DBDir, cfg.InitBalance, ctx)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -137,6 +140,7 @@ type ServerData struct {
 	grpcServer *grpc.Server
 	bankDB     *database.Database
 	bankNode   *bank.BankServer
+	paxosNode  *paxos.PaxosServer
 }
 
 // CreateServer creates a server with the given data
@@ -154,12 +158,38 @@ func CreateServer(selfNode *models.Node, clusterPeerNodes map[string]*models.Nod
 	log.Infof("[Main] Created bank server with cluster peer nodes: %v", clusterPeerNodes)
 	bankpb.RegisterBankNodeServer(grpcServer, node)
 
-	// Start paxos server (it will stop when ctx is cancelled)
+	// Start bank server (it will stop when ctx is cancelled)
 	go node.Start(ctx)
 
 	return &ServerData{
 		grpcServer: grpcServer,
 		bankDB:     bankDB,
 		bankNode:   node,
+	}, nil
+}
+
+// CreateServer creates a server with the given data
+func CreatePaxosServer(selfNode *models.Node, peerNodes map[string]*models.Node, dbDir string, initBalance int64, ctx context.Context) (*ServerData, error) {
+
+	bankDB := &database.Database{}
+	dbPath := filepath.Join(dbDir, selfNode.ID+".db")
+	log.Infof("Initializing database at %s", dbPath)
+	if err := bankDB.InitDB(dbPath, selfNode.Accounts, initBalance); err != nil {
+		return nil, err
+	}
+
+	grpcServer := grpc.NewServer()
+
+	node := paxos.CreatePaxosServer(selfNode, peerNodes, bankDB)
+	log.Infof("[Main] Created paxos server with peer nodes: %v", peerNodes)
+	paxospb.RegisterPaxosNodeServer(grpcServer, node)
+
+	// Start paxos server (it will stop when ctx is cancelled)
+	go node.Start(ctx)
+
+	return &ServerData{
+		grpcServer: grpcServer,
+		bankDB:     bankDB,
+		paxosNode:  node,
 	}, nil
 }

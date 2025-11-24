@@ -1,0 +1,110 @@
+syntax="proto3";
+
+package pb;
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/wrappers.proto";
+import "bank.proto";
+
+option go_package = "github.com/mavleo96/2pc-mavleo96/pb/paxos;paxospb";
+
+service PaxosNode {
+    rpc TransferRequest (TransactionRequest) returns (TransactionResponse);
+    rpc ReadOnlyRequest (TransactionRequest) returns (TransactionResponse);
+    rpc ForwardRequest (TransactionRequest) returns (google.protobuf.Empty);
+
+    rpc PrepareRequest (PrepareMessage) returns (AckMessage);
+    rpc AcceptRequest (AcceptMessage) returns (AcceptedMessage);
+    rpc CommitRequest (CommitMessage) returns (google.protobuf.Empty);
+
+    rpc CheckpointRequest(CheckpointMessage) returns (google.protobuf.Empty);
+
+    rpc NewViewRequest (NewViewMessage) returns (stream AcceptedMessage);
+
+    rpc CatchupRequest (CatchupRequestMessage) returns (CatchupMessage);
+    rpc GetCheckpoint (GetCheckpointMessage) returns (Checkpoint);
+}
+
+message StatusRequest {
+    int64 testSet = 1;
+    int64 sequenceNum = 2;
+}
+
+// ---------- Prepare ----------
+
+message PrepareMessage {
+    BallotNumber b = 1;
+}
+
+message AckMessage {
+    BallotNumber b = 1;
+    int64 sequenceNum = 2;
+    repeated AcceptedMessage acceptLog = 3;
+}
+
+message BallotNumber {
+    int64 n = 1;
+    string nodeID = 2;
+}
+
+// ---------- Accept ----------
+
+message AcceptMessage {
+    BallotNumber b = 1;
+    int64 sequenceNum = 2;
+    TransactionRequest message = 3;
+}
+
+message AcceptedMessage {
+    BallotNumber b = 1;
+    int64 sequenceNum = 2;
+    TransactionRequest message = 3;
+    string nodeID = 4;
+}
+
+// ---------- Commit ----------
+
+message CommitMessage {
+    BallotNumber b = 1;
+    int64 sequenceNum = 2;
+    TransactionRequest message = 3;
+}
+
+// ---------- Checkpoint ----------
+
+message CheckpointMessage {
+    int64 sequenceNum = 1;
+    bytes digest = 2;
+}
+
+message GetCheckpointMessage {
+    int64 sequenceNum = 1;
+    string nodeID = 2;
+}
+
+message Checkpoint {
+    int64 sequenceNum = 1;
+    bytes digest = 2;
+    map<int64, int64> snapshot = 3;
+}
+
+// ---------- NewView ----------
+
+message NewViewMessage {
+    BallotNumber b = 1;
+    int64 sequenceNum = 2;
+    repeated AcceptMessage acceptLog = 3;
+}
+
+// ---------- Catchup ----------
+
+message CatchupRequestMessage {
+    string nodeID = 1;
+    int64 sequenceNum = 2;
+}
+
+message CatchupMessage {
+    BallotNumber b = 1;
+    Checkpoint checkpoint = 2;
+    repeated CommitMessage commitLog = 3;
+}
