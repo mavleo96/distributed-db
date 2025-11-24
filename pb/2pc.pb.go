@@ -21,18 +21,86 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type TransactionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Timestamp     int64                  `protobuf:"varint,1,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	Sender        int64                  `protobuf:"varint,2,opt,name=sender,proto3" json:"sender,omitempty"`
+	NodeID        string                 `protobuf:"bytes,3,opt,name=NodeID,proto3" json:"NodeID,omitempty"`
+	Result        int64                  `protobuf:"varint,4,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TransactionResponse) Reset() {
+	*x = TransactionResponse{}
+	mi := &file__2pc_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TransactionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TransactionResponse) ProtoMessage() {}
+
+func (x *TransactionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file__2pc_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TransactionResponse.ProtoReflect.Descriptor instead.
+func (*TransactionResponse) Descriptor() ([]byte, []int) {
+	return file__2pc_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *TransactionResponse) GetTimestamp() int64 {
+	if x != nil {
+		return x.Timestamp
+	}
+	return 0
+}
+
+func (x *TransactionResponse) GetSender() int64 {
+	if x != nil {
+		return x.Sender
+	}
+	return 0
+}
+
+func (x *TransactionResponse) GetNodeID() string {
+	if x != nil {
+		return x.NodeID
+	}
+	return ""
+}
+
+func (x *TransactionResponse) GetResult() int64 {
+	if x != nil {
+		return x.Result
+	}
+	return 0
+}
+
 type TransactionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Transaction   *Transaction           `protobuf:"bytes,1,opt,name=transaction,proto3" json:"transaction,omitempty"`
 	Timestamp     int64                  `protobuf:"varint,2,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
-	Sender        string                 `protobuf:"bytes,3,opt,name=sender,proto3" json:"sender,omitempty"`
+	Sender        int64                  `protobuf:"varint,3,opt,name=sender,proto3" json:"sender,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TransactionRequest) Reset() {
 	*x = TransactionRequest{}
-	mi := &file__2pc_proto_msgTypes[0]
+	mi := &file__2pc_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -44,7 +112,7 @@ func (x *TransactionRequest) String() string {
 func (*TransactionRequest) ProtoMessage() {}
 
 func (x *TransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file__2pc_proto_msgTypes[0]
+	mi := &file__2pc_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +125,7 @@ func (x *TransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransactionRequest.ProtoReflect.Descriptor instead.
 func (*TransactionRequest) Descriptor() ([]byte, []int) {
-	return file__2pc_proto_rawDescGZIP(), []int{0}
+	return file__2pc_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *TransactionRequest) GetTransaction() *Transaction {
@@ -74,11 +142,11 @@ func (x *TransactionRequest) GetTimestamp() int64 {
 	return 0
 }
 
-func (x *TransactionRequest) GetSender() string {
+func (x *TransactionRequest) GetSender() int64 {
 	if x != nil {
 		return x.Sender
 	}
-	return ""
+	return 0
 }
 
 type Transaction struct {
@@ -93,7 +161,7 @@ type Transaction struct {
 
 func (x *Transaction) Reset() {
 	*x = Transaction{}
-	mi := &file__2pc_proto_msgTypes[1]
+	mi := &file__2pc_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -105,7 +173,7 @@ func (x *Transaction) String() string {
 func (*Transaction) ProtoMessage() {}
 
 func (x *Transaction) ProtoReflect() protoreflect.Message {
-	mi := &file__2pc_proto_msgTypes[1]
+	mi := &file__2pc_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -118,7 +186,7 @@ func (x *Transaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Transaction.ProtoReflect.Descriptor instead.
 func (*Transaction) Descriptor() ([]byte, []int) {
-	return file__2pc_proto_rawDescGZIP(), []int{1}
+	return file__2pc_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Transaction) GetType() string {
@@ -153,11 +221,16 @@ var File__2pc_proto protoreflect.FileDescriptor
 
 const file__2pc_proto_rawDesc = "" +
 	"\n" +
-	"\t2pc.proto\x12\x02pb\"}\n" +
+	"\t2pc.proto\x12\x02pb\"{\n" +
+	"\x13TransactionResponse\x12\x1c\n" +
+	"\ttimestamp\x18\x01 \x01(\x03R\ttimestamp\x12\x16\n" +
+	"\x06sender\x18\x02 \x01(\x03R\x06sender\x12\x16\n" +
+	"\x06NodeID\x18\x03 \x01(\tR\x06NodeID\x12\x16\n" +
+	"\x06result\x18\x04 \x01(\x03R\x06result\"}\n" +
 	"\x12TransactionRequest\x121\n" +
 	"\vtransaction\x18\x01 \x01(\v2\x0f.pb.TransactionR\vtransaction\x12\x1c\n" +
 	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x16\n" +
-	"\x06sender\x18\x03 \x01(\tR\x06sender\"m\n" +
+	"\x06sender\x18\x03 \x01(\x03R\x06sender\"m\n" +
 	"\vTransaction\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +
 	"\x06sender\x18\x02 \x01(\x03R\x06sender\x12\x1a\n" +
@@ -176,13 +249,14 @@ func file__2pc_proto_rawDescGZIP() []byte {
 	return file__2pc_proto_rawDescData
 }
 
-var file__2pc_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file__2pc_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file__2pc_proto_goTypes = []any{
-	(*TransactionRequest)(nil), // 0: pb.TransactionRequest
-	(*Transaction)(nil),        // 1: pb.Transaction
+	(*TransactionResponse)(nil), // 0: pb.TransactionResponse
+	(*TransactionRequest)(nil),  // 1: pb.TransactionRequest
+	(*Transaction)(nil),         // 2: pb.Transaction
 }
 var file__2pc_proto_depIdxs = []int32{
-	1, // 0: pb.TransactionRequest.transaction:type_name -> pb.Transaction
+	2, // 0: pb.TransactionRequest.transaction:type_name -> pb.Transaction
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
@@ -201,7 +275,7 @@ func file__2pc_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file__2pc_proto_rawDesc), len(file__2pc_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

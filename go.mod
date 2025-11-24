@@ -3,6 +3,7 @@ module github.com/mavleo96/2pc-mavleo96
 go 1.25.1
 
 require (
+	github.com/sirupsen/logrus v1.9.3
 	google.golang.org/grpc v1.77.0
 	google.golang.org/protobuf v1.36.10
 	gopkg.in/yaml.v3 v3.0.1

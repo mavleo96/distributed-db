@@ -4,13 +4,21 @@ package pb;
 
 option go_package = "github.com/mavleo96/2pc-mavleo96/pb";
 
+// ---------- TransactionResponse ----------
+
+message TransactionResponse {
+    int64 timestamp = 1;
+    int64 sender = 2;
+    string NodeID = 3;
+    int64 result = 4;
+}
 
 // ---------- TransactionRequest ----------
 
 message TransactionRequest {
     Transaction transaction = 1;
     int64 timestamp = 2;
-    string sender = 3;
+    int64 sender = 3;
 }
 
 // ---------- Transaction ----------
