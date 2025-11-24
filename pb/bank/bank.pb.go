@@ -2,9 +2,9 @@
 // versions:
 // 	protoc-gen-go v1.36.9
 // 	protoc        v6.32.1
-// source: 2pc.proto
+// source: bank.proto
 
-package pb
+package bankpb
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -33,7 +33,7 @@ type TransactionResponse struct {
 
 func (x *TransactionResponse) Reset() {
 	*x = TransactionResponse{}
-	mi := &file__2pc_proto_msgTypes[0]
+	mi := &file_bank_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -45,7 +45,7 @@ func (x *TransactionResponse) String() string {
 func (*TransactionResponse) ProtoMessage() {}
 
 func (x *TransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file__2pc_proto_msgTypes[0]
+	mi := &file_bank_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -58,7 +58,7 @@ func (x *TransactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransactionResponse.ProtoReflect.Descriptor instead.
 func (*TransactionResponse) Descriptor() ([]byte, []int) {
-	return file__2pc_proto_rawDescGZIP(), []int{0}
+	return file_bank_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *TransactionResponse) GetTimestamp() int64 {
@@ -100,7 +100,7 @@ type TransactionRequest struct {
 
 func (x *TransactionRequest) Reset() {
 	*x = TransactionRequest{}
-	mi := &file__2pc_proto_msgTypes[1]
+	mi := &file_bank_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -112,7 +112,7 @@ func (x *TransactionRequest) String() string {
 func (*TransactionRequest) ProtoMessage() {}
 
 func (x *TransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file__2pc_proto_msgTypes[1]
+	mi := &file_bank_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -125,7 +125,7 @@ func (x *TransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransactionRequest.ProtoReflect.Descriptor instead.
 func (*TransactionRequest) Descriptor() ([]byte, []int) {
-	return file__2pc_proto_rawDescGZIP(), []int{1}
+	return file_bank_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *TransactionRequest) GetTransaction() *Transaction {
@@ -161,7 +161,7 @@ type Transaction struct {
 
 func (x *Transaction) Reset() {
 	*x = Transaction{}
-	mi := &file__2pc_proto_msgTypes[2]
+	mi := &file_bank_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -173,7 +173,7 @@ func (x *Transaction) String() string {
 func (*Transaction) ProtoMessage() {}
 
 func (x *Transaction) ProtoReflect() protoreflect.Message {
-	mi := &file__2pc_proto_msgTypes[2]
+	mi := &file_bank_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -186,7 +186,7 @@ func (x *Transaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Transaction.ProtoReflect.Descriptor instead.
 func (*Transaction) Descriptor() ([]byte, []int) {
-	return file__2pc_proto_rawDescGZIP(), []int{2}
+	return file_bank_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Transaction) GetType() string {
@@ -217,11 +217,12 @@ func (x *Transaction) GetAmount() int64 {
 	return 0
 }
 
-var File__2pc_proto protoreflect.FileDescriptor
+var File_bank_proto protoreflect.FileDescriptor
 
-const file__2pc_proto_rawDesc = "" +
+const file_bank_proto_rawDesc = "" +
 	"\n" +
-	"\t2pc.proto\x12\x02pb\"{\n" +
+	"\n" +
+	"bank.proto\x12\x02pb\"{\n" +
 	"\x13TransactionResponse\x12\x1c\n" +
 	"\ttimestamp\x18\x01 \x01(\x03R\ttimestamp\x12\x16\n" +
 	"\x06sender\x18\x02 \x01(\x03R\x06sender\x12\x16\n" +
@@ -235,27 +236,27 @@ const file__2pc_proto_rawDesc = "" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +
 	"\x06sender\x18\x02 \x01(\x03R\x06sender\x12\x1a\n" +
 	"\breceiver\x18\x03 \x01(\x03R\breceiver\x12\x16\n" +
-	"\x06amount\x18\x04 \x01(\x03R\x06amountB%Z#github.com/mavleo96/2pc-mavleo96/pbb\x06proto3"
+	"\x06amount\x18\x04 \x01(\x03R\x06amountB1Z/github.com/mavleo96/2pc-mavleo96/pb/bank;bankpbb\x06proto3"
 
 var (
-	file__2pc_proto_rawDescOnce sync.Once
-	file__2pc_proto_rawDescData []byte
+	file_bank_proto_rawDescOnce sync.Once
+	file_bank_proto_rawDescData []byte
 )
 
-func file__2pc_proto_rawDescGZIP() []byte {
-	file__2pc_proto_rawDescOnce.Do(func() {
-		file__2pc_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file__2pc_proto_rawDesc), len(file__2pc_proto_rawDesc)))
+func file_bank_proto_rawDescGZIP() []byte {
+	file_bank_proto_rawDescOnce.Do(func() {
+		file_bank_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_bank_proto_rawDesc), len(file_bank_proto_rawDesc)))
 	})
-	return file__2pc_proto_rawDescData
+	return file_bank_proto_rawDescData
 }
 
-var file__2pc_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
-var file__2pc_proto_goTypes = []any{
+var file_bank_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_bank_proto_goTypes = []any{
 	(*TransactionResponse)(nil), // 0: pb.TransactionResponse
 	(*TransactionRequest)(nil),  // 1: pb.TransactionRequest
 	(*Transaction)(nil),         // 2: pb.Transaction
 }
-var file__2pc_proto_depIdxs = []int32{
+var file_bank_proto_depIdxs = []int32{
 	2, // 0: pb.TransactionRequest.transaction:type_name -> pb.Transaction
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
@@ -264,26 +265,26 @@ var file__2pc_proto_depIdxs = []int32{
 	0, // [0:1] is the sub-list for field type_name
 }
 
-func init() { file__2pc_proto_init() }
-func file__2pc_proto_init() {
-	if File__2pc_proto != nil {
+func init() { file_bank_proto_init() }
+func file_bank_proto_init() {
+	if File_bank_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file__2pc_proto_rawDesc), len(file__2pc_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bank_proto_rawDesc), len(file_bank_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
-		GoTypes:           file__2pc_proto_goTypes,
-		DependencyIndexes: file__2pc_proto_depIdxs,
-		MessageInfos:      file__2pc_proto_msgTypes,
+		GoTypes:           file_bank_proto_goTypes,
+		DependencyIndexes: file_bank_proto_depIdxs,
+		MessageInfos:      file_bank_proto_msgTypes,
 	}.Build()
-	File__2pc_proto = out.File
-	file__2pc_proto_goTypes = nil
-	file__2pc_proto_depIdxs = nil
+	File_bank_proto = out.File
+	file_bank_proto_goTypes = nil
+	file_bank_proto_depIdxs = nil
 }

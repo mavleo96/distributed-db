@@ -9,7 +9,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
-	"github.com/mavleo96/2pc-mavleo96/pb"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 )
 
 // ReadCSV reads records from a csv file at given path
@@ -47,10 +47,10 @@ func ParseRecords(records [][]string, nodeMap map[string]*models.Node) ([]*TestS
 			}
 
 			liveNodes := parseNodeString(record[2], nodeMap)
-			transactionList := make([]*pb.Transaction, 0)
+			transactionList := make([]*bankpb.Transaction, 0)
 			testSets = append(testSets, &TestSet{
 				SetNumber:         setNumber,
-				TransactionsLists: []*[]*pb.Transaction{&transactionList},
+				TransactionsLists: []*[]*bankpb.Transaction{&transactionList},
 				Overrides:         make([]Override, 0),
 				Live:              liveNodes,
 			})
@@ -67,7 +67,7 @@ func ParseRecords(records [][]string, nodeMap map[string]*models.Node) ([]*TestS
 			currentTestSet.Overrides = append(currentTestSet.Overrides, override)
 
 			// Initialize new transaction list for the next leg of transactions
-			transactionList := make([]*pb.Transaction, 0)
+			transactionList := make([]*bankpb.Transaction, 0)
 			currentTestSet.TransactionsLists = append(currentTestSet.TransactionsLists, &transactionList)
 			continue
 		}
@@ -85,20 +85,20 @@ func ParseRecords(records [][]string, nodeMap map[string]*models.Node) ([]*TestS
 }
 
 // parseTransactionString parses a transaction string of the format "(Sender, Receiver, Amount)"
-func parseTransactionString(s string) (pb.Transaction, error) {
+func parseTransactionString(s string) (bankpb.Transaction, error) {
 	p := strings.Split(strings.Trim(s, "()\""), ", ")
 
 	if len(p) != 1 && len(p) != 3 {
-		return pb.Transaction{}, errors.New("invalid transaction string: " + s)
+		return bankpb.Transaction{}, errors.New("invalid transaction string: " + s)
 	}
 
 	sender, err := strconv.ParseInt(p[0], 10, 64)
 	if err != nil {
-		return pb.Transaction{}, err
+		return bankpb.Transaction{}, err
 	}
 
 	if len(p) == 1 {
-		return pb.Transaction{
+		return bankpb.Transaction{
 			Type:   "read",
 			Sender: sender,
 		}, nil
@@ -106,15 +106,15 @@ func parseTransactionString(s string) (pb.Transaction, error) {
 
 	receiver, err := strconv.ParseInt(p[1], 10, 64)
 	if err != nil {
-		return pb.Transaction{}, err
+		return bankpb.Transaction{}, err
 	}
 
 	amount, err := strconv.ParseInt(p[2], 10, 64)
 	if err != nil {
-		return pb.Transaction{}, err
+		return bankpb.Transaction{}, err
 	}
 
-	return pb.Transaction{
+	return bankpb.Transaction{
 		Type:     "send",
 		Sender:   sender,
 		Receiver: receiver,
@@ -150,11 +150,12 @@ func parseOverrideString(s string, nodeMap map[string]*models.Node) (Override, e
 	nodeString := strings.Trim(cleanedString[1:], "()\"")
 
 	overrideOp := ""
-	if overrideString == "F" {
+	switch overrideString {
+	case "F":
 		overrideOp = "fail"
-	} else if overrideString == "R" {
+	case "R":
 		overrideOp = "recover"
-	} else {
+	default:
 		return Override{}, errors.New("invalid override string: " + s)
 	}
 

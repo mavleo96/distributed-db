@@ -2,7 +2,7 @@ syntax="proto3";
 
 package pb;
 
-option go_package = "github.com/mavleo96/2pc-mavleo96/pb";
+option go_package = "github.com/mavleo96/2pc-mavleo96/pb/bank;bankpb";
 
 // ---------- TransactionResponse ----------
 

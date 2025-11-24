@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
-	"github.com/mavleo96/2pc-mavleo96/pb"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -12,7 +12,7 @@ func Coordinator(ctx context.Context, workers int64, nodeMap map[string]*models.
 	// Process transaction function
 	leaderNode := "n1"
 	process := func(data any) (any, error) {
-		t := data.(*pb.Transaction)
+		t := data.(*bankpb.Transaction)
 		result, err := ProcessTransaction(t, nodeMap, &leaderNode)
 		if err != nil {
 			return nil, err

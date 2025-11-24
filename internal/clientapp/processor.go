@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
-	"github.com/mavleo96/2pc-mavleo96/pb"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -16,10 +16,10 @@ const (
 )
 
 // ProcessTransaction processes a transaction with retries and updates the leader node if leader changes
-func ProcessTransaction(t *pb.Transaction, nodeMap map[string]*models.Node, leaderNode *string) (int64, error) {
+func ProcessTransaction(t *bankpb.Transaction, nodeMap map[string]*models.Node, leaderNode *string) (int64, error) {
 	// Create a TransactionRequest with timestamp (uid) and sender
 	timestamp := time.Now().UnixMilli()
-	request := &pb.TransactionRequest{
+	request := &bankpb.TransactionRequest{
 		Transaction: t,
 		Timestamp:   timestamp,
 		Sender:      t.Sender,
@@ -31,14 +31,14 @@ retryLoop:
 
 		// Send request to leader node if 1st attempt, otherwise send request to all nodes
 		// and collect responses in a channel
-		responseCh := make(chan *pb.TransactionResponse)
+		responseCh := make(chan *bankpb.TransactionResponse)
 		wg := sync.WaitGroup{}
 		if attempt == 1 {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
 				time.Sleep(200 * time.Millisecond)
-				responseCh <- &pb.TransactionResponse{
+				responseCh <- &bankpb.TransactionResponse{
 					Timestamp: timestamp,
 					Sender:    request.Transaction.Sender,
 					NodeID:    *leaderNode,
@@ -51,7 +51,7 @@ retryLoop:
 				go func(node *models.Node) {
 					defer wg.Done()
 					time.Sleep(200 * time.Millisecond)
-					responseCh <- &pb.TransactionResponse{
+					responseCh <- &bankpb.TransactionResponse{
 						Timestamp: timestamp,
 						Sender:    request.Transaction.Sender,
 						NodeID:    node.ID,
