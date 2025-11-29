@@ -72,7 +72,7 @@ assignLoop:
 			log.Infof("Main: Coordinator received signal from worker: %d", workerID)
 
 			// If all transaction are assigned to workers, wait for all workers to complete
-			if transactionIndex == len(*testSet.TransactionsLists[transactionListIndex]) {
+			if transactionIndex == len(testSet.TransactionsLists[transactionListIndex]) {
 				// Wait for all workers to complete
 				if workerPool.GetActiveCount() > 0 {
 					log.Infof("Main: %d workers are still active", workerPool.GetActiveCount())
@@ -98,7 +98,7 @@ assignLoop:
 			}
 
 			// Send transaction to worker
-			transactionList := (*testSet.TransactionsLists[transactionListIndex])
+			transactionList := testSet.TransactionsLists[transactionListIndex]
 			transaction := transactionList[transactionIndex]
 			log.Infof("Main: Sending %d <- %s", workerID, transaction)
 			workerPool.GetWorkerCh(workerID) <- transaction

@@ -50,7 +50,7 @@ func ParseRecords(records [][]string, nodeMap map[string]*models.Node) ([]*TestS
 			transactionList := make([]*bankpb.Transaction, 0)
 			testSets = append(testSets, &TestSet{
 				SetNumber:         setNumber,
-				TransactionsLists: []*[]*bankpb.Transaction{&transactionList},
+				TransactionsLists: [][]*bankpb.Transaction{transactionList},
 				Overrides:         make([]Override, 0),
 				Live:              liveNodes,
 			})
@@ -68,7 +68,7 @@ func ParseRecords(records [][]string, nodeMap map[string]*models.Node) ([]*TestS
 
 			// Initialize new transaction list for the next leg of transactions
 			transactionList := make([]*bankpb.Transaction, 0)
-			currentTestSet.TransactionsLists = append(currentTestSet.TransactionsLists, &transactionList)
+			currentTestSet.TransactionsLists = append(currentTestSet.TransactionsLists, transactionList)
 			continue
 		}
 
@@ -77,8 +77,8 @@ func ParseRecords(records [][]string, nodeMap map[string]*models.Node) ([]*TestS
 		if err != nil {
 			return []*TestSet{}, err
 		}
-		currentTransactionList := utils.LastElement(currentTestSet.TransactionsLists)
-		*currentTransactionList = append(*currentTransactionList, &t)
+		lastIdx := len(currentTestSet.TransactionsLists) - 1
+		currentTestSet.TransactionsLists[lastIdx] = append(currentTestSet.TransactionsLists[lastIdx], &t)
 
 	}
 	return testSets, nil
