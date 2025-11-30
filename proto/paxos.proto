@@ -23,6 +23,11 @@ service PaxosNode {
 
     rpc CatchupRequest (CatchupRequestMessage) returns (CatchupMessage);
     rpc GetCheckpoint (GetCheckpointMessage) returns (Checkpoint);
+
+    rpc PrintLog (google.protobuf.Int64Value) returns (google.protobuf.Empty);
+    rpc PrintDB (google.protobuf.Int64Value) returns (google.protobuf.Empty);
+    rpc PrintStatus (StatusRequest) returns (google.protobuf.Empty);
+    rpc PrintView (google.protobuf.Int64Value) returns (google.protobuf.Empty);
 }
 
 message StatusRequest {

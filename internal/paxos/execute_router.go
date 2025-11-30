@@ -109,7 +109,7 @@ executeLoop:
 			for clientID, balance := range snapshot {
 				err := e.db.SetBalance(clientID, balance)
 				if err != nil {
-					log.Fatalf("[Executor] Failed to set balance for client %s: %v", clientID, err)
+					log.Fatalf("[Executor] Failed to set balance for client %d: %v", clientID, err)
 				}
 			}
 			log.Infof("[Executor] Installed checkpoint for sequence number %d", checkpointInstallRequest.SequenceNum)

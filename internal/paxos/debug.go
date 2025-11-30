@@ -3,7 +3,7 @@ package paxos
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
@@ -172,13 +172,11 @@ func (s *PaxosServer) PrintDB(ctx context.Context, req *wrapperspb.Int64Value) (
 
 	// Sort client ids
 	clientIDs := utils.Keys(dbState)
-	sort.Slice(clientIDs, func(i, j int) bool {
-		return clientIDs[i] < clientIDs[j]
-	})
+	slices.Sort(clientIDs)
 
 	// Print by client id
 	for _, clientID := range clientIDs {
-		fmt.Printf("Balance: %s: %d\n", clientID, dbState[clientID])
+		fmt.Printf("Balance: %d: %d\n", clientID, dbState[clientID])
 	}
 	fmt.Println("")
 	return &emptypb.Empty{}, nil

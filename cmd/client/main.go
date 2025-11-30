@@ -79,9 +79,9 @@ func main() {
 	// Main interaction loop
 	// This loop is used to interact with the user and execute commands
 	// to control the execution of the test sets and log the results.
-	log.Info("Main interaction loop started")
+	log.Info("Main: Main interaction loop started")
 	scanner := bufio.NewScanner(os.Stdin)
-	testSetIndex := -1
+	testSetIndex := int64(-1)
 interactionLoop:
 	for {
 		// Read command from stdin
@@ -115,7 +115,7 @@ interactionLoop:
 		case "next":
 			log.Info("Next command received")
 			testSetIndex++
-			if testSetIndex == len(testSets) {
+			if testSetIndex == int64(len(testSets)) {
 				break interactionLoop
 			}
 			testSetCh <- *testSets[testSetIndex]
@@ -123,8 +123,7 @@ interactionLoop:
 			log.Infof("Print balance command received for test set %d", testSetIndex+1)
 			// clientapp.SendPrintLogCommand(nodeMap, setNum.N1)
 		case "print db":
-			log.Infof("Print db command received for test set %d", testSetIndex+1)
-			// clientapp.SendPrintDBCommand(nodeMap, setNum.N1)
+			clientapp.SendPrintDBCommand(nodeMap, testSetIndex+1)
 		case "print view":
 			log.Infof("Print view command received for test set %d", testSetIndex+1)
 			// clientapp.SendPrintStatusCommand(nodeMap, setNum.N1, setNum.N2)
@@ -148,7 +147,7 @@ interactionLoop:
 
 	cancel()
 	wg.Wait()
-	log.Info("Client main routine exiting...")
+	log.Info("Main: Main routine exiting...")
 }
 
 // // nodeStringSlice returns a slice of strings representing the IDs of the nodes

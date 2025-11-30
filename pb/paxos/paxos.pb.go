@@ -11,7 +11,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
-	_ "google.golang.org/protobuf/types/known/wrapperspb"
+	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -860,7 +860,7 @@ const file_paxos_proto_rawDesc = "" +
 	"\n" +
 	"checkpoint\x18\x02 \x01(\v2\x0e.pb.CheckpointR\n" +
 	"checkpoint\x12/\n" +
-	"\tcommitLog\x18\x03 \x03(\v2\x11.pb.CommitMessageR\tcommitLog2\xfd\x04\n" +
+	"\tcommitLog\x18\x03 \x03(\v2\x11.pb.CommitMessageR\tcommitLog2\xfa\x06\n" +
 	"\tPaxosNode\x12B\n" +
 	"\x0fTransferRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12B\n" +
 	"\x0fReadOnlyRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12@\n" +
@@ -871,7 +871,11 @@ const file_paxos_proto_rawDesc = "" +
 	"\x11CheckpointRequest\x12\x15.pb.CheckpointMessage\x1a\x16.google.protobuf.Empty\x12;\n" +
 	"\x0eNewViewRequest\x12\x12.pb.NewViewMessage\x1a\x13.pb.AcceptedMessage0\x01\x12?\n" +
 	"\x0eCatchupRequest\x12\x19.pb.CatchupRequestMessage\x1a\x12.pb.CatchupMessage\x129\n" +
-	"\rGetCheckpoint\x12\x18.pb.GetCheckpointMessage\x1a\x0e.pb.CheckpointB3Z1github.com/mavleo96/2pc-mavleo96/pb/paxos;paxospbb\x06proto3"
+	"\rGetCheckpoint\x12\x18.pb.GetCheckpointMessage\x1a\x0e.pb.Checkpoint\x12?\n" +
+	"\bPrintLog\x12\x1b.google.protobuf.Int64Value\x1a\x16.google.protobuf.Empty\x12>\n" +
+	"\aPrintDB\x12\x1b.google.protobuf.Int64Value\x1a\x16.google.protobuf.Empty\x128\n" +
+	"\vPrintStatus\x12\x11.pb.StatusRequest\x1a\x16.google.protobuf.Empty\x12@\n" +
+	"\tPrintView\x12\x1b.google.protobuf.Int64Value\x1a\x16.google.protobuf.EmptyB3Z1github.com/mavleo96/2pc-mavleo96/pb/paxos;paxospbb\x06proto3"
 
 var (
 	file_paxos_proto_rawDescOnce sync.Once
@@ -903,8 +907,9 @@ var file_paxos_proto_goTypes = []any{
 	(*CatchupMessage)(nil),           // 13: pb.CatchupMessage
 	nil,                              // 14: pb.Checkpoint.SnapshotEntry
 	(*bank.TransactionRequest)(nil),  // 15: pb.TransactionRequest
-	(*bank.TransactionResponse)(nil), // 16: pb.TransactionResponse
-	(*emptypb.Empty)(nil),            // 17: google.protobuf.Empty
+	(*wrapperspb.Int64Value)(nil),    // 16: google.protobuf.Int64Value
+	(*bank.TransactionResponse)(nil), // 17: pb.TransactionResponse
+	(*emptypb.Empty)(nil),            // 18: google.protobuf.Empty
 }
 var file_paxos_proto_depIdxs = []int32{
 	4,  // 0: pb.PrepareMessage.b:type_name -> pb.BallotNumber
@@ -932,18 +937,26 @@ var file_paxos_proto_depIdxs = []int32{
 	11, // 22: pb.PaxosNode.NewViewRequest:input_type -> pb.NewViewMessage
 	12, // 23: pb.PaxosNode.CatchupRequest:input_type -> pb.CatchupRequestMessage
 	9,  // 24: pb.PaxosNode.GetCheckpoint:input_type -> pb.GetCheckpointMessage
-	16, // 25: pb.PaxosNode.TransferRequest:output_type -> pb.TransactionResponse
-	16, // 26: pb.PaxosNode.ReadOnlyRequest:output_type -> pb.TransactionResponse
-	17, // 27: pb.PaxosNode.ForwardRequest:output_type -> google.protobuf.Empty
-	3,  // 28: pb.PaxosNode.PrepareRequest:output_type -> pb.AckMessage
-	6,  // 29: pb.PaxosNode.AcceptRequest:output_type -> pb.AcceptedMessage
-	17, // 30: pb.PaxosNode.CommitRequest:output_type -> google.protobuf.Empty
-	17, // 31: pb.PaxosNode.CheckpointRequest:output_type -> google.protobuf.Empty
-	6,  // 32: pb.PaxosNode.NewViewRequest:output_type -> pb.AcceptedMessage
-	13, // 33: pb.PaxosNode.CatchupRequest:output_type -> pb.CatchupMessage
-	10, // 34: pb.PaxosNode.GetCheckpoint:output_type -> pb.Checkpoint
-	25, // [25:35] is the sub-list for method output_type
-	15, // [15:25] is the sub-list for method input_type
+	16, // 25: pb.PaxosNode.PrintLog:input_type -> google.protobuf.Int64Value
+	16, // 26: pb.PaxosNode.PrintDB:input_type -> google.protobuf.Int64Value
+	0,  // 27: pb.PaxosNode.PrintStatus:input_type -> pb.StatusRequest
+	16, // 28: pb.PaxosNode.PrintView:input_type -> google.protobuf.Int64Value
+	17, // 29: pb.PaxosNode.TransferRequest:output_type -> pb.TransactionResponse
+	17, // 30: pb.PaxosNode.ReadOnlyRequest:output_type -> pb.TransactionResponse
+	18, // 31: pb.PaxosNode.ForwardRequest:output_type -> google.protobuf.Empty
+	3,  // 32: pb.PaxosNode.PrepareRequest:output_type -> pb.AckMessage
+	6,  // 33: pb.PaxosNode.AcceptRequest:output_type -> pb.AcceptedMessage
+	18, // 34: pb.PaxosNode.CommitRequest:output_type -> google.protobuf.Empty
+	18, // 35: pb.PaxosNode.CheckpointRequest:output_type -> google.protobuf.Empty
+	6,  // 36: pb.PaxosNode.NewViewRequest:output_type -> pb.AcceptedMessage
+	13, // 37: pb.PaxosNode.CatchupRequest:output_type -> pb.CatchupMessage
+	10, // 38: pb.PaxosNode.GetCheckpoint:output_type -> pb.Checkpoint
+	18, // 39: pb.PaxosNode.PrintLog:output_type -> google.protobuf.Empty
+	18, // 40: pb.PaxosNode.PrintDB:output_type -> google.protobuf.Empty
+	18, // 41: pb.PaxosNode.PrintStatus:output_type -> google.protobuf.Empty
+	18, // 42: pb.PaxosNode.PrintView:output_type -> google.protobuf.Empty
+	29, // [29:43] is the sub-list for method output_type
+	15, // [15:29] is the sub-list for method input_type
 	15, // [15:15] is the sub-list for extension type_name
 	15, // [15:15] is the sub-list for extension extendee
 	0,  // [0:15] is the sub-list for field type_name

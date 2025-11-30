@@ -1,4 +1,4 @@
-package paxos
+package timer
 
 import (
 	"crypto/rand"
@@ -9,7 +9,7 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-// SafeTimer is a somewhat safe timer wrapper for paxos algorithm
+// SafeTimer is a somewhat safe timer wrapper for consensus algorithm
 type SafeTimer struct {
 	mutex     sync.Mutex
 	timer     *time.Timer
@@ -88,14 +88,14 @@ func randomTimeout(min time.Duration, max time.Duration) (time.Duration, error) 
 }
 
 // CreateSafeTimer creates and initializes a SafeTimer instance.
-func CreateSafeTimer(i int64, n int64) *SafeTimer {
-	// Staggered timeout
-	timeout := minBackupTimeout + (maxBackupTimeout-minBackupTimeout)*time.Duration(i)/time.Duration(n)
+func CreateSafeTimer(minTimeout time.Duration, maxTimeout time.Duration) *SafeTimer {
+	// // Staggered timeout
+	// timeout := minBackupTimeout + (maxBackupTimeout-minBackupTimeout)*time.Duration(i)/time.Duration(n)
 	// Random timeout
-	// timeout, err := randomTimeout(minBackupTimeout, maxBackupTimeout)
-	// if err != nil {
-	// 	log.Fatalf("[Timer] Failed to create safe timer: %v", err)
-	// }
+	timeout, err := randomTimeout(minTimeout, maxTimeout)
+	if err != nil {
+		log.Fatalf("[Timer] Failed to create safe timer: %v", err)
+	}
 	log.Infof("[Timer] Created safe timer with timeout: %s", timeout)
 
 	t := &SafeTimer{

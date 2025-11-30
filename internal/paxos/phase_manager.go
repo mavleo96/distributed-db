@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/timer"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -14,7 +15,7 @@ type PhaseManager struct {
 	id    string
 
 	// Components
-	timer *SafeTimer
+	timer *timer.SafeTimer
 	state *ServerState
 
 	// Timer context
@@ -150,7 +151,7 @@ func (pm *PhaseManager) Reset() {
 }
 
 // CreatePhaseManager creates a new phase manager instance
-func CreatePhaseManager(id string, state *ServerState, timer *SafeTimer) *PhaseManager {
+func CreatePhaseManager(id string, state *ServerState, timer *timer.SafeTimer) *PhaseManager {
 	// The phase manager is created in expired state
 	// and the phase change complete channel is used to signal that the phase change is complete
 	pm := &PhaseManager{
