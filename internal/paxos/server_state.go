@@ -15,8 +15,6 @@ type ServerState struct {
 	id                          string
 	b                           *paxospb.BallotNumber
 	leader                      string
-	initializeMutex             sync.Mutex
-	sysInitialized              bool
 	lastExecutedSequenceNum     int64
 	lastCheckpointedSequenceNum int64
 	forwardedRequestsLog        []*bankpb.TransactionRequest
@@ -26,13 +24,6 @@ type ServerState struct {
 	DedupTable *DedupTable
 }
 
-// Leader is the leader of the paxos server
-func (s *ServerState) GetLeader() string {
-	s.mutex.RLock()
-	defer s.mutex.RUnlock()
-	return s.leader
-}
-
 // SetLeader sets the leader of the paxos server
 func (s *ServerState) SetLeader(leader string) {
 	s.mutex.Lock()
@@ -40,25 +31,18 @@ func (s *ServerState) SetLeader(leader string) {
 	s.leader = leader
 }
 
+// ResetLeader resets the leader of the paxos server
+func (s *ServerState) ResetLeader() {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	s.leader = ""
+}
+
 // IsLeader checks if the server is the leader
 func (s *ServerState) IsLeader() bool {
 	s.mutex.RLock()
 	defer s.mutex.RUnlock()
 	return s.leader == s.id
-}
-
-// IsSysInitialized checks if the system is initialized
-func (s *ServerState) IsSysInitialized() bool {
-	s.mutex.RLock()
-	defer s.mutex.RUnlock()
-	return s.sysInitialized
-}
-
-// SetSysInitialized sets the system initialized
-func (s *ServerState) SetSysInitialized() {
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
-	s.sysInitialized = true
 }
 
 // GetBallotNumber returns the current ballot number
@@ -90,7 +74,7 @@ func (s *ServerState) AssignSequenceNumberAndCreateRecord(ballotNumber *paxospb.
 			continue
 		}
 		if record != nil && proto.Equal(record.request, request) {
-			if ballotNumberIsHigher(record.b, ballotNumber) {
+			if compareBallotNumbers(ballotNumber, record.b) == 1 {
 				record.b = ballotNumber
 				return record.sequenceNum, true
 			}
@@ -129,11 +113,13 @@ func (s *ServerState) GetLastCheckpointedSequenceNum() int64 {
 	return s.lastCheckpointedSequenceNum
 }
 
-// SetLastCheckpointedSequenceNum sets the last checkpointed sequence number
-func (s *ServerState) SetLastCheckpointedSequenceNum(sequenceNum int64) {
+// UpdateLastCheckpointedSequenceNum updates the last checkpointed sequence number if higher
+func (s *ServerState) UpdateLastCheckpointedSequenceNum(sequenceNum int64) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	s.lastCheckpointedSequenceNum = sequenceNum
+	if sequenceNum > s.lastCheckpointedSequenceNum {
+		s.lastCheckpointedSequenceNum = sequenceNum
+	}
 }
 
 // TODO: improve design later
@@ -179,10 +165,11 @@ func (s *ServerState) ResetForwardedRequestsLog() {
 func (s *ServerState) Reset() {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	s.b = &paxospb.BallotNumber{N: 0, NodeID: ""}
+	s.b = &paxospb.BallotNumber{N: 0, NodeID: "n0"}
+	s.leader = ""
 	s.lastExecutedSequenceNum = 0
 	s.lastCheckpointedSequenceNum = 0
-	s.forwardedRequestsLog = make([]*bankpb.TransactionRequest, 10)
+	s.forwardedRequestsLog = make([]*bankpb.TransactionRequest, 0)
 	s.StateLog.Reset()
 	s.DedupTable.Reset()
 }
@@ -192,13 +179,11 @@ func CreateServerState(id string) *ServerState {
 	return &ServerState{
 		mutex:                       sync.RWMutex{},
 		id:                          id,
-		b:                           &paxospb.BallotNumber{N: 0, NodeID: ""},
+		b:                           &paxospb.BallotNumber{N: 0, NodeID: "n0"},
 		leader:                      "",
-		initializeMutex:             sync.Mutex{},
-		sysInitialized:              false,
 		lastExecutedSequenceNum:     0,
 		lastCheckpointedSequenceNum: 0,
-		forwardedRequestsLog:        make([]*bankpb.TransactionRequest, 10),
+		forwardedRequestsLog:        make([]*bankpb.TransactionRequest, 0),
 		StateLog:                    CreateStateLog(id),
 		DedupTable:                  CreateDedupTable(),
 	}

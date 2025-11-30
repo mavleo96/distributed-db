@@ -2,7 +2,6 @@ package paxos
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	log "github.com/sirupsen/logrus"
@@ -26,8 +25,9 @@ executeLoop:
 			// If request is already executed, send signal to requestor
 			if executeRequest.SequenceNum <= e.state.GetLastCheckpointedSequenceNum() ||
 				e.state.StateLog.IsExecuted(executeRequest.SequenceNum) {
-				executeRequest.SignalCh <- true
-				close(executeRequest.SignalCh)
+				// TODO: this is a debug value to check for race condition
+				executeRequest.ResultCh <- -1000
+				close(executeRequest.ResultCh)
 				continue executeLoop
 			}
 
@@ -60,7 +60,7 @@ executeLoop:
 
 				// Add to executed log
 				e.state.StateLog.SetExecuted(i)
-				e.state.DedupTable.UpdateLastResult(strconv.FormatInt(request.Sender, 10), request.Timestamp, result)
+				e.state.DedupTable.UpdateLastResult(request.Sender, request.Timestamp, result)
 				e.timer.DecrementWaitCountAndResetOrStopIfZero()
 				log.Infof("[Executor] Executed sequence number %d, %s", i, utils.LoggingString(request))
 
@@ -74,23 +74,33 @@ executeLoop:
 					}
 					log.Infof("[Executor] Creating checkpoint for sequence number %d", i)
 					e.checkpointer.AddCheckpoint(i, dbState)
-					e.checkpointer.GetCheckpointPurgeRoutineCh() <- i
 				}
 
 				// Dequeue execute requests
 				log.Infof("[Executor] Dequeuing execute requests and sending signals for sequence number %d", i)
 				executeRequests := e.dequeue(i)
 				for _, executeRequest := range executeRequests {
-					executeRequest.SignalCh <- true
-					close(executeRequest.SignalCh)
+					executeRequest.ResultCh <- result
+					close(executeRequest.ResultCh)
 				}
 			}
 
-		case sequenceNum := <-e.installCheckpointCh:
+		case checkpointInstallRequest := <-e.installCheckpointCh:
 			// Get checkpoint
-			checkpoint := e.checkpointer.GetCheckpoint(sequenceNum)
+			checkpoint := e.checkpointer.GetCheckpoint(checkpointInstallRequest.SequenceNum)
 			if checkpoint == nil {
-				log.Warnf("[Executor] Checkpoint for sequence number %d is not available", sequenceNum)
+				log.Fatalf("[Executor] Checkpoint for sequence number %d is not available", checkpointInstallRequest.SequenceNum)
+				continue executeLoop
+			}
+
+			// If executed sequence number is greater than or equal to checkpoint sequence number, skip
+			if checkpointInstallRequest.SequenceNum <= e.state.GetLastExecutedSequenceNum() {
+				log.Infof("[Executor] Checkpoint for sequence number %d is already installed", checkpointInstallRequest.SequenceNum)
+
+				// Send signal to requestor
+				checkpointInstallRequest.SignalCh <- struct{}{}
+				close(checkpointInstallRequest.SignalCh)
+
 				continue executeLoop
 			}
 
@@ -99,19 +109,17 @@ executeLoop:
 			for clientID, balance := range snapshot {
 				err := e.db.SetBalance(clientID, balance)
 				if err != nil {
-					log.Fatalf("[Executor] Failed to set balance for client %d: %v", clientID, err)
+					log.Fatalf("[Executor] Failed to set balance for client %s: %v", clientID, err)
 				}
 			}
-			log.Infof("[Executor] Installed checkpoint for sequence number %d", sequenceNum)
+			log.Infof("[Executor] Installed checkpoint for sequence number %d", checkpointInstallRequest.SequenceNum)
 
 			// Update state
-			e.state.SetLastExecutedSequenceNum(sequenceNum)
+			e.state.SetLastExecutedSequenceNum(checkpointInstallRequest.SequenceNum)
 
-			// Purge logs, checkpoints, and checkpoint messages
-			e.checkpointer.Purge(sequenceNum)
-
-			// // Trigger checkpoint purge routine
-			// e.checkpointer.GetCheckpointPurgeRoutineCh() <- sequenceNum
+			// Send signal to requestor
+			checkpointInstallRequest.SignalCh <- struct{}{}
+			close(checkpointInstallRequest.SignalCh)
 		}
 	}
 }

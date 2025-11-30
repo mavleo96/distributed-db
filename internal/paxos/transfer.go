@@ -2,7 +2,7 @@ package paxos
 
 import (
 	"context"
-	"strconv"
+	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
@@ -19,79 +19,120 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 	}
 
-	// Initialize system if not initialized
-	if !s.state.IsSysInitialized() {
-		s.InitializeSystem()
+	// Note: race condition in intiate prepare to elected event
+	// Ballot number is set before elected event; transfer request can be skipped by proposer context since it is not reset yet
+	// Then timer won't increase
+	// So reset timer context before initiating prepare handler and cancel it if election fails
+
+	// Ignore if timer context is cancelled
+	select {
+	case <-s.phaseManager.GetTimerCtx().Done():
+		log.Warnf("[TransferRequest] Timer context cancelled; ignoring request %s", utils.LoggingString(req))
+		signalCh := make(chan bool, 1)
+		initiateElectionRequest := InitiateElectionRequest{
+			ExpiredTime: time.Now(),
+			SignalCh:    signalCh,
+		}
+		s.phaseManager.GetInitiateElectionCh() <- initiateElectionRequest
+		okToContinue := <-signalCh
+		if !okToContinue {
+			log.Warnf("[TransferRequest] Leader election failed; ignoring request %s", utils.LoggingString(req))
+			return EmptyTransactionResponse, status.Errorf(codes.Aborted, "leader election failed")
+		}
+	default:
 	}
 
 	// Get current ballot number
 	currentBallotNumber := s.state.GetBallotNumber()
+	log.Infof("[TransferRequest] Request %s to be processed with current ballot number: %s", utils.LoggingString(req), utils.LoggingString(currentBallotNumber))
 
 	// Forward request if not leader
-	if !s.state.IsLeader() {
-		if s.state.InForwardedRequestsLog(req) {
-			log.Warnf("[TransferRequest] Request %s already forwarded", utils.LoggingString(req))
-			return UnsuccessfulTransactionResponse, status.Errorf(codes.Aborted, "not leader")
+	if currentBallotNumber.NodeID != s.ID {
+		// Check dedup table
+		timestamp, _ := s.state.DedupTable.GetLastResult(req.Sender)
+		if timestamp != 0 && req.Timestamp <= timestamp {
+			log.Warnf("[TransferRequest] Ignored %s; Last reply timestamp %d", utils.LoggingString(req), timestamp)
+			return EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "already processed")
 		}
+
+		// If request is already forwarded, return empty transaction response
+		if s.state.InForwardedRequestsLog(req) {
+			log.Warnf("[TransferRequest] Request %s already forwarded for ballot number: %s", utils.LoggingString(req), utils.LoggingString(currentBallotNumber))
+			return EmptyTransactionResponse, status.Errorf(codes.Aborted, "not leader; already forwarded")
+		}
+
+		// If request is already accepted in current ballot number, return empty transaction response
 		sequenceNum := s.state.StateLog.GetSequenceNumber(req)
 		if s.state.StateLog.IsAccepted(sequenceNum) && proto.Equal(s.state.StateLog.GetBallotNumber(sequenceNum), currentBallotNumber) {
 			log.Warnf("[TransferRequest] Request %s already accepted", utils.LoggingString(req))
-			return UnsuccessfulTransactionResponse, status.Errorf(codes.Aborted, "already accepted")
+			return EmptyTransactionResponse, status.Errorf(codes.Aborted, "not leader; already accepted")
 		}
+
 		// Logger: Add received transaction request
-		// s.logger.AddReceivedTransactionRequest(req)
+		s.logger.AddReceivedTransactionRequest(req)
 
-		// Add request to forwarded requests log
+		// Add request to forwarded requests log and start timer
 		s.state.AddForwardedRequest(req)
+		s.phaseManager.timer.IncrementWaitCountOrStart()
 
-		s.acceptor.timer.IncrementWaitCountOrStart()
-		leader := s.state.GetLeader()
-		if leader != "" {
-			go s.ForwardToLeader(leader, req)
-		}
-		return UnsuccessfulTransactionResponse, status.Errorf(codes.Aborted, "not leader")
+		// Forward request to leader
+		leader := currentBallotNumber.NodeID
+		go s.ForwardToLeader(leader, req)
+		return EmptyTransactionResponse, status.Errorf(codes.Aborted, "not leader; forwarded to leader")
+	}
+
+	// Leader logic
+
+	// Ignore if proposer context not reset yet
+	select {
+	case <-s.phaseManager.GetProposerCtx().Done():
+		log.Warnf("[TransferRequest] Proposer context cancelled/not reset yet; ignoring request %s", utils.LoggingString(req))
+		return EmptyTransactionResponse, status.Errorf(codes.Aborted, "proposer context cancelled/not reset yet")
+	default:
 	}
 
 	// Logger: Add received transaction request
-	// s.logger.AddReceivedTransactionRequest(req)
+	s.logger.AddReceivedTransactionRequest(req)
 
 	// Duplicate requests with same timestamp are not ignored since the reply could have been lost
-	timestamp, result := s.state.DedupTable.GetLastResult(strconv.FormatInt(req.Sender, 10))
+	timestamp, result := s.state.DedupTable.GetLastResult(req.Sender)
 	if timestamp != 0 && req.Timestamp == timestamp {
 		response := &bankpb.TransactionResponse{
 			// B:         currentBallotNumber,
 			Timestamp: req.Timestamp,
 			Sender:    req.Sender,
-			Result:    result,
+			// Result:    utils.Int64ToBool(result),
+			Result: result,
 		}
 		// Logger: Add sent transaction response
-		// s.logger.AddSentTransactionResponse(response)
+		s.logger.AddSentTransactionResponse(response)
 		return response, nil
 	}
 
 	// Older timestamp requests are ignored
 	if timestamp != 0 && req.Timestamp < timestamp {
 		log.Warnf("[TransferRequest] Ignored %s; Last reply timestamp %d", utils.LoggingString(req), timestamp)
-		return UnsuccessfulTransactionResponse, status.Errorf(codes.AlreadyExists, "old timestamp")
+		return EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "old timestamp")
 	}
 
 	// Handle transaction request
 	err := s.proposer.HandleTransactionRequest(req)
 	if err != nil {
-		return UnsuccessfulTransactionResponse, status.Error(codes.Aborted, err.Error())
+		return EmptyTransactionResponse, status.Error(codes.FailedPrecondition, err.Error())
 	}
 
 	// Create transaction response from dedup table
-	timestamp, result = s.state.DedupTable.GetLastResult(strconv.FormatInt(req.Sender, 10))
+	timestamp, result = s.state.DedupTable.GetLastResult(req.Sender)
 	response := &bankpb.TransactionResponse{
 		// B:         currentBallotNumber,
 		Timestamp: timestamp,
 		Sender:    req.Sender,
-		Result:    result,
+		// Result:    utils.Int64ToBool(result),
+		Result: result,
 	}
 
 	// Logger: Add sent transaction response
-	// s.logger.AddSentTransactionResponse(response)
+	s.logger.AddSentTransactionResponse(response)
 
 	return response, nil
 }
@@ -99,27 +140,9 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 // ForwardToLeader forwards the request to the leader
 func (s *PaxosServer) ForwardToLeader(leader string, req *bankpb.TransactionRequest) {
 	// Logger: Add forwarded transaction request
-	// s.logger.AddForwardedTransactionRequest(req)
+	s.logger.AddForwardedTransactionRequest(req)
 
 	// Forward request to leader
 	log.Infof("[ForwardToLeader] Forwarding request %s to leader %s", utils.LoggingString(req), leader)
-	(*s.peers[leader].PaxosClient).ForwardRequest(context.Background(), req)
-}
-
-// ReadOnlyRequest is a read-only request to the bank server
-func (s *PaxosServer) ReadOnlyRequest(ctx context.Context, req *bankpb.TransactionRequest) (*bankpb.TransactionResponse, error) {
-
-	// TODO: Temporary logic
-	balance, err := s.executor.db.GetBalance(req.Transaction.Sender)
-	if err != nil {
-		return nil, err
-	}
-	log.Infof("ReadOnlyRequest: %s, Balance: %d", req.Transaction.String(), balance)
-
-	return &bankpb.TransactionResponse{
-		Timestamp: req.Timestamp,
-		Sender:    req.Sender,
-		NodeID:    s.Node.ID,
-		Result:    balance,
-	}, nil
+	s.peers[leader].PaxosClient.ForwardRequest(context.Background(), req)
 }

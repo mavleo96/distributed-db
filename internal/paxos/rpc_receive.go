@@ -2,7 +2,6 @@ package paxos
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
@@ -24,15 +23,8 @@ func (s *PaxosServer) PrepareRequest(ctx context.Context, req *paxospb.PrepareMe
 	// Logger: Add received prepare message
 	s.logger.AddReceivedPrepareMessage(req)
 
-	// TODO: should this be part of handler?
-	// Reject if ballot number is lower than promised ballot number
-	if !ballotNumberIsHigherOrEqual(s.state.GetBallotNumber(), req.B) {
-		log.Warnf("[PrepareRequest] Rejected %s since ballot number is lower than promised ballot number", utils.LoggingString(req.B))
-		return nil, status.Errorf(codes.Aborted, "ballot number is lower than promised ballot number")
-	}
-
 	// Handle prepare request
-	ackMessage, err := s.elector.PrepareRequestHandler(req)
+	ackMessage, err := s.phaseManager.PrepareRequestHandler(req)
 	if err != nil {
 		return nil, status.Error(codes.Aborted, err.Error())
 	}
@@ -53,13 +45,6 @@ func (s *PaxosServer) AcceptRequest(ctx context.Context, req *paxospb.AcceptMess
 
 	// Logger: Add received accept message
 	s.logger.AddReceivedAcceptMessage(req)
-
-	// TODO: should this be part of handler?
-	// Reject if ballot number is lower than promised ballot number
-	if !ballotNumberIsHigherOrEqual(s.state.GetBallotNumber(), req.B) {
-		log.Warnf("[AcceptRequest] Rejected %s since ballot number is lower than promised ballot number", utils.LoggingString(req.Message))
-		return nil, status.Errorf(codes.Aborted, "ballot number is lower than promised ballot number")
-	}
 
 	// Handle accept request
 	acceptedMessage, err := s.acceptor.AcceptRequestHandler(req)
@@ -84,13 +69,6 @@ func (s *PaxosServer) CommitRequest(ctx context.Context, req *paxospb.CommitMess
 	// Logger: Add received commit message
 	s.logger.AddReceivedCommitMessage(req)
 
-	// TODO: should this be part of handler?
-	// Reject if ballot number is lower than promised ballot number
-	if !ballotNumberIsHigherOrEqual(s.state.GetBallotNumber(), req.B) {
-		log.Warnf("[CommitRequest] Rejected %s since ballot number is lower than promised ballot number", utils.LoggingString(req.Message))
-		return nil, status.Errorf(codes.Aborted, "ballot number is lower than promised ballot number")
-	}
-
 	// Handle commit request
 	return s.acceptor.CommitRequestHandler(req)
 }
@@ -106,37 +84,41 @@ func (s *PaxosServer) NewViewRequest(req *paxospb.NewViewMessage, stream paxospb
 	s.logger.AddReceivedNewViewMessage(req)
 	log.Infof("[NewViewRequest] Received new view message %v", utils.LoggingString(req.B))
 
-	// Proposer context is cancelled to stop any ongoing prepare or accept phases as leader
-	// Timer is cleaned up and leader is set to new leader
-	s.proposer.CancelContext()
-	s.acceptor.timer.Cleanup()
-	s.state.ResetForwardedRequestsLog()
-	s.state.SetLeader(req.B.NodeID)
-	s.state.SetBallotNumber(req.B)
+	// Handle new view
+	err := s.acceptor.NewViewRequestHandler(req)
+	if err != nil {
+		return status.Error(codes.Aborted, err.Error())
+	}
 
 	// Handle checkpoint
 	checkpointSequenceNum := req.SequenceNum
-	if checkpointSequenceNum > s.state.GetLastExecutedSequenceNum() {
-		// If checkpoint is greater than executed sequence number, trigger install checkpoint routine
-
-		// Get checkpoint from other nodes
-		checkpoint, err := s.executor.checkpointer.SendGetCheckpointRequest(checkpointSequenceNum)
-		if err != nil {
-			log.Warnf("[NewViewRequest] Failed to get checkpoint for sequence number %d: %v", checkpointSequenceNum, err)
-			return err
+	if checkpointSequenceNum > s.state.GetLastCheckpointedSequenceNum() {
+		// Check if checkpoint is available
+		checkpoint := s.executor.checkpointer.GetCheckpoint(checkpointSequenceNum)
+		if checkpoint == nil {
+			log.Warnf("[InitiatePrepareHandler] Checkpoint for sequence number %d is not available", checkpointSequenceNum)
+			checkpoint, err := s.executor.checkpointer.SendGetCheckpointRequest(checkpointSequenceNum)
+			if err != nil {
+				log.Warnf("[InitiatePrepareHandler] Failed to get checkpoint for sequence number %d: %v", checkpointSequenceNum, err)
+				return status.Error(codes.Aborted, err.Error())
+			}
+			s.executor.checkpointer.AddCheckpoint(checkpointSequenceNum, checkpoint.Snapshot)
 		}
-		s.executor.checkpointer.AddCheckpoint(checkpointSequenceNum, checkpoint.Snapshot)
-		s.executor.GetInstallCheckpointChannel() <- checkpointSequenceNum
-	} else if checkpointSequenceNum > s.state.GetLastCheckpointedSequenceNum() {
-		// Trigger checkpoint purge routine
-		s.executor.checkpointer.GetCheckpointPurgeRoutineCh() <- checkpointSequenceNum
+		signalCh := make(chan struct{}, 1)
+		checkpointInstallRequest := CheckpointInstallRequest{
+			SequenceNum: checkpointSequenceNum,
+			SignalCh:    signalCh,
+		}
+		s.executor.GetInstallCheckpointChannel() <- checkpointInstallRequest
+		<-signalCh
+		s.executor.checkpointer.Purge(checkpointSequenceNum)
 	}
 
 	// Handle accept messages
 	for _, acceptMessage := range req.AcceptLog {
 		acceptedMessage, err := s.acceptor.AcceptRequestHandler(acceptMessage)
 		if err != nil {
-			log.Fatal(err)
+			log.Warnf("[NewViewRequest] Failed to handle accept message %v: %v", utils.LoggingString(acceptMessage), err)
 			return err
 		}
 
@@ -181,7 +163,7 @@ func (s *PaxosServer) ForwardRequest(ctx context.Context, req *bankpb.Transactio
 	}
 
 	// Ignore if timestamp is already processed
-	timestamp, _ := s.state.DedupTable.GetLastResult(strconv.FormatInt(req.Sender, 10))
+	timestamp, _ := s.state.DedupTable.GetLastResult(req.Sender)
 	if timestamp != 0 && req.Timestamp <= timestamp {
 		log.Infof("[ForwardRequest] Ignored %s since timestamp is already processed", utils.LoggingString(req))
 		return &emptypb.Empty{}, nil
@@ -247,6 +229,7 @@ func (s *PaxosServer) CatchupRequest(ctx context.Context, req *paxospb.CatchupRe
 
 	// Logger: Add sent catchup message
 	s.logger.AddSentCatchupMessage(catchupMessage)
+	log.Infof("[CatchupRequest] Sent catchup message %v", utils.LoggingString(catchupMessage))
 
 	return catchupMessage, nil
 }

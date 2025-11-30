@@ -8,10 +8,9 @@ import (
 
 // Executor represents the executor for the Paxos server
 type Executor struct {
-	mutex  sync.Mutex
-	state  *ServerState
-	config *ServerConfig
-
+	mutex        sync.RWMutex
+	state        *ServerState
+	config       *ServerConfig
 	executeQueue map[int64][]ExecuteRequest // sequence number -> execute requests
 
 	// Components
@@ -23,13 +22,19 @@ type Executor struct {
 
 	// Channels
 	executionTriggerCh  chan ExecuteRequest
-	installCheckpointCh chan int64
+	installCheckpointCh chan CheckpointInstallRequest
 }
 
 // ExecuteRequest is a request to execute a transaction
 type ExecuteRequest struct {
 	SequenceNum int64
-	SignalCh    chan bool
+	ResultCh    chan<- int64
+}
+
+// CheckpointInstallRequest is a request to install a checkpoint
+type CheckpointInstallRequest struct {
+	SequenceNum int64
+	SignalCh    chan<- struct{}
 }
 
 // Enqueue is used to enqueue an execute request
@@ -55,11 +60,15 @@ func (e *Executor) dequeue(sequenceNum int64) []ExecuteRequest {
 
 // GetExecutionTriggerChannel is used to get the execution trigger channel
 func (e *Executor) GetExecutionTriggerChannel() chan<- ExecuteRequest {
+	e.mutex.RLock()
+	defer e.mutex.RUnlock()
 	return e.executionTriggerCh
 }
 
 // GetInstallCheckpointChannel is used to get the install checkpoint channel
-func (e *Executor) GetInstallCheckpointChannel() chan<- int64 {
+func (e *Executor) GetInstallCheckpointChannel() chan<- CheckpointInstallRequest {
+	e.mutex.RLock()
+	defer e.mutex.RUnlock()
 	return e.installCheckpointCh
 }
 
@@ -71,9 +80,9 @@ func (e *Executor) Reset() {
 }
 
 // CreateExecutor is used to create a new executor
-func CreateExecutor(state *ServerState, config *ServerConfig, db *database.Database, checkpointer *CheckpointManager, timer *SafeTimer, executionTriggerCh chan ExecuteRequest, installCheckpointCh chan int64) *Executor {
+func CreateExecutor(state *ServerState, config *ServerConfig, db *database.Database, checkpointer *CheckpointManager, timer *SafeTimer, executionTriggerCh chan ExecuteRequest, installCheckpointCh chan CheckpointInstallRequest) *Executor {
 	return &Executor{
-		mutex:               sync.Mutex{},
+		mutex:               sync.RWMutex{},
 		state:               state,
 		config:              config,
 		executeQueue:        make(map[int64][]ExecuteRequest),

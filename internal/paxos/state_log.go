@@ -39,37 +39,6 @@ func (s *StateLog) GetSequenceNumber(request *bankpb.TransactionRequest) int64 {
 	return 0
 }
 
-// // TODO: improve design later
-// // AssignSequenceNumberAndCreateRecord assigns a sequence number to a log record for a given digest and creates a new log record if not found
-// func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *pb.BallotNumber, request *pb.TransactionRequest) (int64, bool) {
-// 	s.mutex.Lock()
-// 	defer s.mutex.Unlock()
-
-// 	// Check if request is already in log record
-// 	for sequenceNum := range s.log {
-// 		record, exists := s.log[sequenceNum]
-// 		if !exists {
-// 			continue
-// 		}
-// 		if record != nil && proto.Equal(record.request, request) {
-// 			if ballotNumberIsHigher(record.b, ballotNumber) {
-// 				record.b = ballotNumber
-// 				return record.sequenceNum, true
-// 			}
-// 			return record.sequenceNum, false
-// 		}
-// 	}
-
-// 	// If request is not in log record, assign new sequence number
-// 	sequenceNum := int64(1)
-// 	if utils.Max(utils.Keys(s.log)) != 0 {
-// 		sequenceNum = utils.Max(utils.Keys(s.log)) + 1
-// 	}
-// 	s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request)
-
-// 	return sequenceNum, true
-// }
-
 // CreateRecordIfNotExists creates a new log record if not found
 func (s *StateLog) CreateRecordIfNotExists(ballotNumber *paxospb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest) bool {
 	s.mutex.Lock()
@@ -78,7 +47,8 @@ func (s *StateLog) CreateRecordIfNotExists(ballotNumber *paxospb.BallotNumber, s
 		s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request)
 		return true
 	}
-	if ballotNumberIsHigher(s.log[sequenceNum].b, ballotNumber) {
+	// if ballotNumberIsHigher(s.log[sequenceNum].b, ballotNumber) {
+	if compareBallotNumbers(ballotNumber, s.log[sequenceNum].b) == 1 {
 		s.log[sequenceNum].b = ballotNumber
 		s.log[sequenceNum].request = request
 		return true
@@ -300,19 +270,19 @@ func createLogRecord(ballotNumber *paxospb.BallotNumber, sequenceNumber int64, r
 // DedupTable represents a table of sender to timestamp and result with a mutex
 type DedupTable struct {
 	mutex        sync.RWMutex
-	timestampMap map[string]int64
-	resultMap    map[string]int64
+	timestampMap map[int64]int64
+	resultMap    map[int64]int64
 }
 
 // GetLastResult returns the last result for a sender
-func (d *DedupTable) GetLastResult(sender string) (int64, int64) {
+func (d *DedupTable) GetLastResult(sender int64) (int64, int64) {
 	d.mutex.RLock()
 	defer d.mutex.RUnlock()
 	return d.timestampMap[sender], d.resultMap[sender]
 }
 
 // UpdateLastResult updates the last result for a sender
-func (d *DedupTable) UpdateLastResult(sender string, timestamp int64, result int64) {
+func (d *DedupTable) UpdateLastResult(sender int64, timestamp int64, result int64) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 	d.timestampMap[sender] = timestamp
@@ -323,15 +293,15 @@ func (d *DedupTable) UpdateLastResult(sender string, timestamp int64, result int
 func (d *DedupTable) Reset() {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
-	d.timestampMap = make(map[string]int64, 10)
-	d.resultMap = make(map[string]int64, 10)
+	d.timestampMap = make(map[int64]int64, 10)
+	d.resultMap = make(map[int64]int64, 10)
 }
 
 // CreateDedupTable creates a new dedup table
 func CreateDedupTable() *DedupTable {
 	return &DedupTable{
 		mutex:        sync.RWMutex{},
-		timestampMap: make(map[string]int64, 10),
-		resultMap:    make(map[string]int64, 10),
+		timestampMap: make(map[int64]int64, 10),
+		resultMap:    make(map[int64]int64, 10),
 	}
 }

@@ -3,6 +3,7 @@ package paxos
 import (
 	"sync"
 
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -30,9 +31,9 @@ type Logger struct {
 	receivedGetCheckpointMessages  []*paxospb.GetCheckpointMessage
 	sentCheckpoint                 []*paxospb.Checkpoint
 	receivedCheckpoint             []*paxospb.Checkpoint
-	// receivedTransactionRequests    []*paxospb.TransactionRequest
-	// forwardedTransactionRequests   []*paxospb.TransactionRequest
-	// sentTransactionResponses       []*paxospb.TransactionResponse
+	receivedTransactionRequests    []*bankpb.TransactionRequest
+	forwardedTransactionRequests   []*bankpb.TransactionRequest
+	sentTransactionResponses       []*bankpb.TransactionResponse
 }
 
 // AddSentPrepareMessage adds a sent prepare message to the logger
@@ -343,47 +344,47 @@ func (l *Logger) GetReceivedCheckpoint() []*paxospb.Checkpoint {
 	return l.receivedCheckpoint
 }
 
-// // AddReceivedTransactionRequest adds a received transaction request to the logger
-// func (l *Logger) AddReceivedTransactionRequest(message *bankpb.TransactionRequest) {
-// 	l.mutex.Lock()
-// 	defer l.mutex.Unlock()
-// 	l.receivedTransactionRequests = append(l.receivedTransactionRequests, message)
-// }
+// AddReceivedTransactionRequest adds a received transaction request to the logger
+func (l *Logger) AddReceivedTransactionRequest(message *bankpb.TransactionRequest) {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	l.receivedTransactionRequests = append(l.receivedTransactionRequests, message)
+}
 
-// // GetReceivedTransactionRequests returns the received transaction requests
-// func (l *Logger) GetReceivedTransactionRequests() []*bankpb.TransactionRequest {
-// 	l.mutex.RLock()
-// 	defer l.mutex.RUnlock()
-// 	return l.receivedTransactionRequests
-// }
+// GetReceivedTransactionRequests returns the received transaction requests
+func (l *Logger) GetReceivedTransactionRequests() []*bankpb.TransactionRequest {
+	l.mutex.RLock()
+	defer l.mutex.RUnlock()
+	return l.receivedTransactionRequests
+}
 
-// // AddForwardedTransactionRequest adds a forwarded transaction request to the logger
-// func (l *Logger) AddForwardedTransactionRequest(message *pb.TransactionRequest) {
-// 	l.mutex.Lock()
-// 	defer l.mutex.Unlock()
-// 	l.forwardedTransactionRequests = append(l.forwardedTransactionRequests, message)
-// }
+// AddForwardedTransactionRequest adds a forwarded transaction request to the logger
+func (l *Logger) AddForwardedTransactionRequest(message *bankpb.TransactionRequest) {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	l.forwardedTransactionRequests = append(l.forwardedTransactionRequests, message)
+}
 
-// // GetForwardedTransactionRequests returns the forwarded transaction requests
-// func (l *Logger) GetForwardedTransactionRequests() []*pb.TransactionRequest {
-// 	l.mutex.RLock()
-// 	defer l.mutex.RUnlock()
-// 	return l.forwardedTransactionRequests
-// }
+// GetForwardedTransactionRequests returns the forwarded transaction requests
+func (l *Logger) GetForwardedTransactionRequests() []*bankpb.TransactionRequest {
+	l.mutex.RLock()
+	defer l.mutex.RUnlock()
+	return l.forwardedTransactionRequests
+}
 
-// // AddSentTransactionResponse adds a sent transaction response to the logger
-// func (l *Logger) AddSentTransactionResponse(message *pb.TransactionResponse) {
-// 	l.mutex.Lock()
-// 	defer l.mutex.Unlock()
-// 	l.sentTransactionResponses = append(l.sentTransactionResponses, message)
-// }
+// AddSentTransactionResponse adds a sent transaction response to the logger
+func (l *Logger) AddSentTransactionResponse(message *bankpb.TransactionResponse) {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	l.sentTransactionResponses = append(l.sentTransactionResponses, message)
+}
 
-// // GetSentTransactionResponses returns the sent transaction responses
-// func (l *Logger) GetSentTransactionResponses() []*pb.TransactionResponse {
-// 	l.mutex.RLock()
-// 	defer l.mutex.RUnlock()
-// 	return l.sentTransactionResponses
-// }
+// GetSentTransactionResponses returns the sent transaction responses
+func (l *Logger) GetSentTransactionResponses() []*bankpb.TransactionResponse {
+	l.mutex.RLock()
+	defer l.mutex.RUnlock()
+	return l.sentTransactionResponses
+}
 
 // Reset resets the logger
 func (l *Logger) Reset() {
@@ -403,31 +404,31 @@ func (l *Logger) Reset() {
 	l.receivedNewViewMessages = make([]*paxospb.NewViewMessage, 0)
 	l.sentCheckpointMessages = make([]*paxospb.CheckpointMessage, 0)
 	l.receivedCheckpointMessages = make([]*paxospb.CheckpointMessage, 0)
-	// l.receivedTransactionRequests = make([]*pb.TransactionRequest, 0)
-	// l.forwardedTransactionRequests = make([]*pb.TransactionRequest, 0)
-	// l.sentTransactionResponses = make([]*pb.TransactionResponse, 0)
+	l.receivedTransactionRequests = make([]*bankpb.TransactionRequest, 0)
+	l.forwardedTransactionRequests = make([]*bankpb.TransactionRequest, 0)
+	l.sentTransactionResponses = make([]*bankpb.TransactionResponse, 0)
 }
 
 // CreateLogger creates a new logger
 func CreateLogger() *Logger {
 	return &Logger{
-		mutex:                      sync.RWMutex{},
-		sentPrepareMessages:        make([]*paxospb.PrepareMessage, 0),
-		receivedPrepareMessages:    make([]*paxospb.PrepareMessage, 0),
-		sentAckMessages:            make([]*paxospb.AckMessage, 0),
-		receivedAckMessages:        make([]*paxospb.AckMessage, 0),
-		sentAcceptMessages:         make([]*paxospb.AcceptMessage, 0),
-		receivedAcceptMessages:     make([]*paxospb.AcceptMessage, 0),
-		sentAcceptedMessages:       make([]*paxospb.AcceptedMessage, 0),
-		receivedAcceptedMessages:   make([]*paxospb.AcceptedMessage, 0),
-		sentCommitMessages:         make([]*paxospb.CommitMessage, 0),
-		receivedCommitMessages:     make([]*paxospb.CommitMessage, 0),
-		sentNewViewMessages:        make([]*paxospb.NewViewMessage, 0),
-		receivedNewViewMessages:    make([]*paxospb.NewViewMessage, 0),
-		sentCheckpointMessages:     make([]*paxospb.CheckpointMessage, 0),
-		receivedCheckpointMessages: make([]*paxospb.CheckpointMessage, 0),
-		// receivedTransactionRequests:  make([]*pb.TransactionRequest, 0),
-		// forwardedTransactionRequests: make([]*pb.TransactionRequest, 0),
-		// sentTransactionResponses:     make([]*pb.TransactionResponse, 0),
+		mutex:                        sync.RWMutex{},
+		sentPrepareMessages:          make([]*paxospb.PrepareMessage, 0),
+		receivedPrepareMessages:      make([]*paxospb.PrepareMessage, 0),
+		sentAckMessages:              make([]*paxospb.AckMessage, 0),
+		receivedAckMessages:          make([]*paxospb.AckMessage, 0),
+		sentAcceptMessages:           make([]*paxospb.AcceptMessage, 0),
+		receivedAcceptMessages:       make([]*paxospb.AcceptMessage, 0),
+		sentAcceptedMessages:         make([]*paxospb.AcceptedMessage, 0),
+		receivedAcceptedMessages:     make([]*paxospb.AcceptedMessage, 0),
+		sentCommitMessages:           make([]*paxospb.CommitMessage, 0),
+		receivedCommitMessages:       make([]*paxospb.CommitMessage, 0),
+		sentNewViewMessages:          make([]*paxospb.NewViewMessage, 0),
+		receivedNewViewMessages:      make([]*paxospb.NewViewMessage, 0),
+		sentCheckpointMessages:       make([]*paxospb.CheckpointMessage, 0),
+		receivedCheckpointMessages:   make([]*paxospb.CheckpointMessage, 0),
+		receivedTransactionRequests:  make([]*bankpb.TransactionRequest, 0),
+		forwardedTransactionRequests: make([]*bankpb.TransactionRequest, 0),
+		sentTransactionResponses:     make([]*bankpb.TransactionResponse, 0),
 	}
 }

@@ -12,7 +12,7 @@ type Node struct {
 	ClusterID   string  `yaml:"clusterid"`
 	Address     string  `yaml:"address"`
 	Accounts    []int64 `yaml:"accounts"`
-	PaxosClient *paxospb.PaxosNodeClient
+	PaxosClient paxospb.PaxosNodeClient
 	// BankClient  *bankpb.BankNodeClient
 	Close func() error
 }
@@ -42,8 +42,8 @@ func GetClusterMap(nodeConfig map[string]*config.NodeEntry, accountConfig map[st
 			ID:          id,
 			ClusterID:   clusterID,
 			Address:     nodeConfig.Address,
-			PaxosClient: &nodePaxosClient,
-			// BankClient:  &nodeBankClient,
+			PaxosClient: nodePaxosClient,
+			// BankClient:  nodeBankClient,
 			Accounts: utils.Range(accountConfig[clusterID].Start, accountConfig[clusterID].End+1),
 			Close:    func() error { return conn.Close() },
 		}

@@ -35,21 +35,21 @@ retryLoop:
 		wg := sync.WaitGroup{}
 		if attempt == 1 {
 			wg.Add(1)
-			go func() {
+			go func(node *models.Node) {
 				defer wg.Done()
 				var response *bankpb.TransactionResponse
 				var err error
 				if request.Transaction.Type == "send" {
-					response, err = (*nodeMap[leaderNode].PaxosClient).TransferRequest(context.Background(), request)
+					response, err = node.PaxosClient.TransferRequest(context.Background(), request)
 				} else {
-					response, err = (*nodeMap[leaderNode].PaxosClient).ReadOnlyRequest(context.Background(), request)
+					response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
 				}
 				if err != nil {
 					// log.Errorf("Error sending request to leader node: %v", err)
 					return
 				}
 				responseCh <- response
-			}()
+			}(nodeMap[leaderNode])
 		} else {
 			for _, node := range nodeMap {
 				wg.Add(1)
@@ -58,9 +58,9 @@ retryLoop:
 					var response *bankpb.TransactionResponse
 					var err error
 					if request.Transaction.Type == "send" {
-						response, err = (*node.PaxosClient).TransferRequest(context.Background(), request)
+						response, err = node.PaxosClient.TransferRequest(context.Background(), request)
 					} else {
-						response, err = (*node.PaxosClient).ReadOnlyRequest(context.Background(), request)
+						response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
 					}
 					if err != nil {
 						// log.Errorf("Error sending request to node: %v", err)
