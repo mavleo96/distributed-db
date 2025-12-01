@@ -26,6 +26,12 @@ prepareLoop:
 			pm.AddPrepareMessageToLog(prepareMessageEntry)
 			log.Infof("[PhaseTimeoutRoutine] Added prepare message to log: %s", utils.LoggingString(prepareMessageEntry.PrepareMessage.B))
 
+			// If the new prepare message if from current leader, cancel timer context
+			if prepareMessageEntry.PrepareMessage.B.NodeID == pm.GetLeader() {
+				pm.CancelTimerCtx()
+				log.Infof("[PhaseTimeoutRoutine] Canceled timer context for new prepare message from current leader")
+			}
+
 			// Check if timer has expired
 			select {
 			case <-pm.GetTimerCtx().Done():

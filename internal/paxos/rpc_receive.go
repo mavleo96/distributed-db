@@ -164,8 +164,10 @@ func (s *PaxosServer) ForwardRequest(ctx context.Context, req *bankpb.Transactio
 	}
 
 	// Ignore if timestamp is already processed
-	timestamp, _ := s.dedupTable.GetLastResult(req.Sender)
-	if timestamp != 0 && req.Timestamp <= timestamp {
+	// timestamp, _ := s.dedupTable.GetLastResult(req.Sender)
+	// if timestamp != 0 && req.Timestamp <= timestamp {
+	_, executed := s.dedupTable.GetResult(req.Sender, req.Timestamp)
+	if executed {
 		log.Infof("[ForwardRequest] Ignored %s since timestamp is already processed", utils.LoggingString(req))
 		return &emptypb.Empty{}, nil
 	}

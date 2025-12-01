@@ -98,6 +98,13 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 // NewViewRequestHandler handles the new view request for backup node
 func (a *Acceptor) NewViewRequestHandler(newViewMessage *paxospb.NewViewMessage) error {
 	// Check and update phase
+	// TODO: possible bug if new view request is for lower ballot number
+	if a.stateLog.GetPendingCount() > 0 {
+		a.phaseManager.Timer.Reset()
+	} else {
+		a.phaseManager.Timer.StopIfRunning()
+	}
+
 	if !a.phaseManager.HandleBallotNumber(newViewMessage.B) {
 		log.Warnf("[Acceptor] Ballot number %s is lower than promised ballot number %s", utils.LoggingString(newViewMessage.B), utils.LoggingString(a.phaseManager.GetBallotNumber()))
 		return errors.New("ballot number is lower than promised ballot number")

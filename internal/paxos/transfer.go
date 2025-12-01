@@ -49,9 +49,10 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 	// Forward request if not leader
 	if currentBallotNumber.NodeID != s.ID {
 		// Check dedup table
-		timestamp, _ := s.dedupTable.GetLastResult(req.Sender)
-		if timestamp != 0 && req.Timestamp <= timestamp {
-			log.Warnf("[TransferRequest] Ignored %s; Last reply timestamp %d", utils.LoggingString(req), timestamp)
+		// timestamp, _ := s.dedupTable.GetLastResult(req.Sender)
+		_, executed := s.dedupTable.GetResult(req.Sender, req.Timestamp)
+		if executed {
+			log.Warnf("[TransferRequest] Ignored %s; Already processed", utils.LoggingString(req))
 			return EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "already processed")
 		}
 
@@ -66,7 +67,7 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 		s.logger.AddReceivedTransactionRequest(req)
 
 		// Start timer if request is not already accepted
-		if sequenceNum == 0 {
+		if sequenceNum == 0 || s.stateLog.GetPendingCount() > 0 {
 			s.phaseManager.Timer.StartIfNotRunning()
 		}
 
@@ -90,8 +91,9 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 	s.logger.AddReceivedTransactionRequest(req)
 
 	// Duplicate requests with same timestamp are not ignored since the reply could have been lost
-	timestamp, result := s.dedupTable.GetLastResult(req.Sender)
-	if timestamp != 0 && req.Timestamp == timestamp {
+	// timestamp, result := s.dedupTable.GetLastResult(req.Sender)
+	result, executed := s.dedupTable.GetResult(req.Sender, req.Timestamp)
+	if executed {
 		response := &bankpb.TransactionResponse{
 			// B:         currentBallotNumber,
 			Timestamp: req.Timestamp,
@@ -105,11 +107,11 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 		return response, nil
 	}
 
-	// Older timestamp requests are ignored
-	if timestamp != 0 && req.Timestamp < timestamp {
-		log.Warnf("[TransferRequest] Ignored %s; Last reply timestamp %d", utils.LoggingString(req), timestamp)
-		return EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "old timestamp")
-	}
+	// // Older timestamp requests are ignored
+	// if timestamp != 0 && req.Timestamp < timestamp {
+	// 	log.Warnf("[TransferRequest] Ignored %s; Last reply timestamp %d", utils.LoggingString(req), timestamp)
+	// 	return EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "old timestamp")
+	// }
 
 	// // Acquire locks
 	// t := req.Transaction
@@ -125,10 +127,11 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 	}
 
 	// Create transaction response from dedup table
-	timestamp, result = s.dedupTable.GetLastResult(req.Sender)
+	// timestamp, result = s.dedupTable.GetLastResult(req.Sender)
+	result, _ = s.dedupTable.GetResult(req.Sender, req.Timestamp)
 	response := &bankpb.TransactionResponse{
 		// B:         currentBallotNumber,
-		Timestamp: timestamp,
+		Timestamp: req.Timestamp,
 		Sender:    req.Sender,
 		NodeID:    s.ID,
 		// Result:    utils.Int64ToBool(result),

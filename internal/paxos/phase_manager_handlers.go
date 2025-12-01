@@ -43,6 +43,8 @@ func (pm *PhaseManager) PrepareQueueHandler(expiredTime time.Time) (bool, *pb.Ba
 			pm.SetBallotNumber(prepareMessageEntry.PrepareMessage.B)
 			pm.SetLeader(prepareMessageEntry.PrepareMessage.B.NodeID)
 			pm.ResetTimerCtx()
+			pm.Timer.StartIfNotRunning()
+			log.Infof("[PrepareQueueHandler] Started timer for ballot number %s", utils.LoggingString(prepareMessageEntry.PrepareMessage.B))
 
 			// Respond true on channel
 			if prepareMessageEntry.ResponseCh != nil {
@@ -177,9 +179,7 @@ func (pm *PhaseManager) HandleBallotNumber(ballotNumber *pb.BallotNumber) bool {
 		// Update state and stop timer
 		pm.SetBallotNumber(ballotNumber)
 		pm.SetLeader(ballotNumber.NodeID)
-		pm.Timer.StopIfRunning()
 		pm.ResetTimerCtx()
-		// pm.ResetProposerCtx()
 		pm.CancelProposerCtx()
 
 		log.Infof("[HandleBallotNumber] Changed ballot number to %s", utils.LoggingString(ballotNumber))

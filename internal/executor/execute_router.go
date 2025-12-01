@@ -58,7 +58,8 @@ executeLoop:
 
 				// Add to executed log
 				e.stateLog.SetExecuted(i)
-				e.dedupTable.UpdateLastResult(request.Sender, request.Timestamp, result)
+				// e.dedupTable.UpdateLastResult(request.Sender, request.Timestamp, result)
+				e.dedupTable.AddResult(i, request.Sender, request.Timestamp, result)
 				log.Infof("[Executor] Executed sequence number %d, %s", i, utils.LoggingString(request))
 
 				e.SetLastExecutedSequenceNum(i)

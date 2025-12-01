@@ -2,41 +2,42 @@ package statelog
 
 import "sync"
 
-// DedupTable represents a table of sender to timestamp and result with a mutex
+// DedupTable represents a table of sequence number to sender, timestamp, and result with a mutex
 type DedupTable struct {
-	mutex        sync.RWMutex
-	timestampMap map[int64]int64
-	resultMap    map[int64]int64
+	mutex     sync.RWMutex
+	resultMap map[int64][]int64 // seq -> sender, timestamp, result
 }
 
-// GetLastResult returns the last result for a sender
-func (d *DedupTable) GetLastResult(sender int64) (int64, int64) {
+// GetResult returns the result for a sender and timestamp
+func (d *DedupTable) GetResult(sender int64, timestamp int64) (int64, bool) {
 	d.mutex.RLock()
 	defer d.mutex.RUnlock()
-	return d.timestampMap[sender], d.resultMap[sender]
+	for _, record := range d.resultMap {
+		if record[0] == sender && record[1] == timestamp {
+			return record[2], true
+		}
+	}
+	return -1, false
 }
 
-// UpdateLastResult updates the last result for a sender
-func (d *DedupTable) UpdateLastResult(sender int64, timestamp int64, result int64) {
+// AddResult adds a result for a sender and timestamp
+func (d *DedupTable) AddResult(seq int64, sender int64, timestamp int64, result int64) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
-	d.timestampMap[sender] = timestamp
-	d.resultMap[sender] = result
+	d.resultMap[seq] = []int64{sender, timestamp, result}
 }
 
 // Reset resets the dedup table
 func (d *DedupTable) Reset() {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
-	d.timestampMap = make(map[int64]int64, 10)
-	d.resultMap = make(map[int64]int64, 10)
+	d.resultMap = make(map[int64][]int64)
 }
 
 // CreateDedupTable creates a new dedup table
 func CreateDedupTable() *DedupTable {
 	return &DedupTable{
-		mutex:        sync.RWMutex{},
-		timestampMap: make(map[int64]int64, 10),
-		resultMap:    make(map[int64]int64, 10),
+		mutex:     sync.RWMutex{},
+		resultMap: make(map[int64][]int64),
 	}
 }

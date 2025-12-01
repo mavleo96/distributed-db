@@ -107,6 +107,13 @@ func (pm *PhaseManager) ResetProposerCtx() {
 	pm.proposerCtx, pm.proposerCancel = context.WithCancel(context.Background())
 }
 
+// GetLeader returns the leader of the paxos server
+func (pm *PhaseManager) GetLeader() string {
+	pm.mutex.RLock()
+	defer pm.mutex.RUnlock()
+	return pm.leader
+}
+
 // SetLeader sets the leader of the paxos server
 func (pm *PhaseManager) SetLeader(leader string) {
 	pm.mutex.Lock()
