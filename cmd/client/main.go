@@ -132,6 +132,8 @@ interactionLoop:
 			// clientapp.SendPrintViewCommand(nodeMap, setNum.N1)
 		case "print reshard":
 			log.Infof("Print reshard command received for test set %d", testSetIndex+1)
+		case "print status":
+			clientapp.SendPrintStatusCommand(nodeMap, testSetIndex+1, 0)
 		case "reset":
 			log.Info("Reset command received")
 			// for _, clientID := range cfg.Clients {

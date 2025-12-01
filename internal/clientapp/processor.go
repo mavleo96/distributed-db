@@ -16,9 +16,9 @@ const (
 )
 
 // ProcessTransaction processes a transaction with retries and updates the leader node if leader changes
-func ProcessTransaction(t *bankpb.Transaction, nodeMap map[string]*models.Node, leaderNode string) (*bankpb.TransactionResponse, error) {
+func ProcessTransaction(t *bankpb.Transaction, nodeMap map[string]*models.Node, leaderNode string, timestamp int64) (*bankpb.TransactionResponse, error) {
 	// Create a TransactionRequest with timestamp (uid) and sender
-	timestamp := time.Now().UnixMilli()
+	// timestamp := time.Now().UnixMilli()
 	request := &bankpb.TransactionRequest{
 		Transaction: t,
 		Timestamp:   timestamp,
@@ -42,7 +42,13 @@ retryLoop:
 				if request.Transaction.Type == "send" {
 					response, err = node.PaxosClient.TransferRequest(context.Background(), request)
 				} else {
-					response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
+					// response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
+					response, err = &bankpb.TransactionResponse{
+						Timestamp: request.Timestamp,
+						Sender:    request.Sender,
+						NodeID:    node.ID,
+						Result:    10000,
+					}, nil
 				}
 				if err != nil {
 					// log.Errorf("Error sending request to leader node: %v", err)
@@ -60,7 +66,13 @@ retryLoop:
 					if request.Transaction.Type == "send" {
 						response, err = node.PaxosClient.TransferRequest(context.Background(), request)
 					} else {
-						response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
+						// response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
+						response, err = &bankpb.TransactionResponse{
+							Timestamp: request.Timestamp,
+							Sender:    request.Sender,
+							NodeID:    node.ID,
+							Result:    10000,
+						}, nil
 					}
 					if err != nil {
 						// log.Errorf("Error sending request to node: %v", err)
@@ -70,16 +82,20 @@ retryLoop:
 				}(node)
 			}
 		}
-		go func() {
-			wg.Wait()
-			close(responseCh)
-		}()
 
 		// Wait for response or timeout
 		select {
 		case <-time.After(clientTimeout):
+			go func() {
+				wg.Wait()
+				close(responseCh)
+			}()
 			continue retryLoop
 		case response := <-responseCh:
+			go func() {
+				wg.Wait()
+				close(responseCh)
+			}()
 			return response, nil
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
@@ -18,6 +19,8 @@ func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[s
 	for clusterID, nodes := range clusterMap {
 		leaderNodes[clusterID] = utils.Min(utils.Keys(nodes))
 	}
+	timestampMutex := sync.Mutex{}
+	timestampMap := make(map[int64]int64)
 	log.Infof("Main: Leader nodes: %v", leaderNodes)
 
 	// Process transaction function
@@ -39,8 +42,17 @@ func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[s
 		}
 		leaderMutex.Unlock()
 
+		// Assign timestamp to transaction
+		timestampMutex.Lock()
+		timestamp := time.Now().UnixMilli()
+		if timestamp <= timestampMap[sender] {
+			timestamp = timestampMap[sender] + 1
+		}
+		timestampMap[sender] = timestamp
+		timestampMutex.Unlock()
+
 		// Process transaction
-		response, err := ProcessTransaction(t, cluster, leaderNode)
+		response, err := ProcessTransaction(t, cluster, leaderNode, timestamp)
 		if err != nil {
 			log.Errorf("Error processing transaction: %v", err)
 			return nil, err
@@ -69,13 +81,13 @@ assignLoop:
 			transactionIndex = 0
 			workerPool.Start()
 		case workerID := <-workerPool.GetSignalCh():
-			log.Infof("Main: Coordinator received signal from worker: %d", workerID)
+			// log.Infof("Main: Coordinator received signal from worker: %d", workerID)
 
 			// If all transaction are assigned to workers, wait for all workers to complete
 			if transactionIndex == len(testSet.TransactionsLists[transactionListIndex]) {
 				// Wait for all workers to complete
 				if workerPool.GetActiveCount() > 0 {
-					log.Infof("Main: %d workers are still active", workerPool.GetActiveCount())
+					// log.Infof("Main: %d workers are still active", workerPool.GetActiveCount())
 					continue assignLoop
 				}
 				log.Info("Main: All workers completed")
@@ -100,7 +112,7 @@ assignLoop:
 			// Send transaction to worker
 			transactionList := testSet.TransactionsLists[transactionListIndex]
 			transaction := transactionList[transactionIndex]
-			log.Infof("Main: Sending %d <- %s", workerID, transaction)
+			// log.Infof("Main: Sending %d <- %s", workerID, transaction)
 			workerPool.GetWorkerCh(workerID) <- transaction
 
 			// Increment transaction index
