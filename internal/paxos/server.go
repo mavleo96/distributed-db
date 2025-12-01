@@ -48,18 +48,14 @@ func CreatePaxosServer(selfNode *models.Node, peerNodes map[string]*models.Node,
 	executionTriggerCh := make(chan ExecuteRequest, 100)
 	installCheckpointCh := make(chan CheckpointInstallRequest, 100)
 
-	// i, err := strconv.ParseInt(selfNode.ID[1:], 10, 64)
-	// if err != nil {
-	// 	log.Fatal(err)
-	// }
-	paxosTimer := timer.CreateSafeTimer(minBackupTimeout, maxBackupTimeout)
+	paxosTimer := timer.CreateSimpleTimer(minBackupTimeout, maxBackupTimeout)
 
 	logger := CreateLogger()
 	phaseManager := CreatePhaseManager(selfNode.ID, serverState, paxosTimer)
 	checkpointer := CreateCheckpointManager(selfNode.ID, serverState, serverConfig, peerNodes, logger)
 	proposer := CreateProposer(selfNode.ID, serverState, serverConfig, peerNodes, phaseManager, checkpointer, logger, executionTriggerCh, installCheckpointCh)
 	acceptor := CreateAcceptor(selfNode.ID, serverState, serverConfig, peerNodes, phaseManager, checkpointer, executionTriggerCh)
-	executor := CreateExecutor(serverState, serverConfig, bankDB, checkpointer, paxosTimer, executionTriggerCh, installCheckpointCh)
+	executor := CreateExecutor(serverState, serverConfig, bankDB, checkpointer, executionTriggerCh, installCheckpointCh)
 
 	server := PaxosServer{
 		Node:         selfNode,

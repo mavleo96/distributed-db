@@ -26,9 +26,9 @@ func (a *Acceptor) AcceptRequestHandler(acceptMessage *paxospb.AcceptMessage) (*
 	}
 
 	// Create record if not exists
-	created := a.state.StateLog.CreateRecordIfNotExists(acceptMessage.B, acceptMessage.SequenceNum, acceptMessage.Message)
-	if created && !a.state.InForwardedRequestsLog(acceptMessage.Message) && !a.state.StateLog.IsExecuted(acceptMessage.SequenceNum) {
-		a.phaseManager.timer.IncrementWaitCountOrStart()
+	a.state.StateLog.CreateRecordIfNotExists(acceptMessage.B, acceptMessage.SequenceNum, acceptMessage.Message)
+	if a.state.StateLog.GetPendingCount() > 0 {
+		a.phaseManager.timer.StartIfNotRunning()
 	}
 
 	// Update record state
@@ -60,9 +60,9 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 	}
 
 	// Create record if not exists
-	created := a.state.StateLog.CreateRecordIfNotExists(commitMessage.B, commitMessage.SequenceNum, commitMessage.Message)
-	if created && !a.state.InForwardedRequestsLog(commitMessage.Message) && !a.state.StateLog.IsExecuted(commitMessage.SequenceNum) {
-		a.phaseManager.timer.IncrementWaitCountOrStart()
+	a.state.StateLog.CreateRecordIfNotExists(commitMessage.B, commitMessage.SequenceNum, commitMessage.Message)
+	if a.state.StateLog.GetPendingCount() > 0 {
+		a.phaseManager.timer.StartIfNotRunning()
 	}
 
 	// Update record state
@@ -77,6 +77,13 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 			ResultCh:    resultCh,
 		}
 		<-resultCh
+
+		// Check if pending count is 0
+		if a.state.StateLog.GetPendingCount() > 0 {
+			a.phaseManager.timer.Reset()
+		} else {
+			a.phaseManager.timer.StopIfRunning()
+		}
 	}
 
 	// Try checkpoint handler if sequence number is a multiple of k

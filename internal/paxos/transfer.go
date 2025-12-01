@@ -55,12 +55,6 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 			return EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "already processed")
 		}
 
-		// If request is already forwarded, return empty transaction response
-		if s.state.InForwardedRequestsLog(req) {
-			log.Warnf("[TransferRequest] Request %s already forwarded for ballot number: %s", utils.LoggingString(req), utils.LoggingString(currentBallotNumber))
-			return EmptyTransactionResponse, status.Errorf(codes.Aborted, "not leader; already forwarded")
-		}
-
 		// If request is already accepted in current ballot number, return empty transaction response
 		sequenceNum := s.state.StateLog.GetSequenceNumber(req)
 		if s.state.StateLog.IsAccepted(sequenceNum) && proto.Equal(s.state.StateLog.GetBallotNumber(sequenceNum), currentBallotNumber) {
@@ -71,9 +65,10 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 		// Logger: Add received transaction request
 		s.logger.AddReceivedTransactionRequest(req)
 
-		// Add request to forwarded requests log and start timer
-		s.state.AddForwardedRequest(req)
-		s.phaseManager.timer.IncrementWaitCountOrStart()
+		// Start timer if request is not already accepted
+		if sequenceNum == 0 {
+			s.phaseManager.timer.StartIfNotRunning()
+		}
 
 		// Forward request to leader
 		leader := currentBallotNumber.NodeID
@@ -101,6 +96,7 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 			// B:         currentBallotNumber,
 			Timestamp: req.Timestamp,
 			Sender:    req.Sender,
+			NodeID:    s.ID,
 			// Result:    utils.Int64ToBool(result),
 			Result: result,
 		}
@@ -115,6 +111,13 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 		return EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "old timestamp")
 	}
 
+	// // Acquire locks
+	// t := req.Transaction
+	// locks := s.executor.db.AcquireLocks(t.Sender, t.Receiver)
+	// if !locks {
+	// 	return EmptyTransactionResponse, status.Errorf(codes.FailedPrecondition, "failed to acquire locks; skipping transaction")
+	// }
+
 	// Handle transaction request
 	err := s.proposer.HandleTransactionRequest(req)
 	if err != nil {
@@ -127,9 +130,13 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 		// B:         currentBallotNumber,
 		Timestamp: timestamp,
 		Sender:    req.Sender,
+		NodeID:    s.ID,
 		// Result:    utils.Int64ToBool(result),
 		Result: result,
 	}
+
+	// // Release locks
+	// s.executor.db.ReleaseLocks(t.Sender, t.Receiver)
 
 	// Logger: Add sent transaction response
 	s.logger.AddSentTransactionResponse(response)

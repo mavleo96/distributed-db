@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
-	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
+	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -70,10 +70,9 @@ func (pm *PhaseManager) leaderElectionHandler(expiredTime time.Time) (bool, bool
 	currentballotnumber := pm.state.GetBallotNumber()
 	log.Infof("[PhaseTimeoutRoutine] Current ballot number: %s has expired at %d", utils.LoggingString(currentballotnumber), expiredTime.UnixMilli())
 
-	// Reset leader and forwarded requests log
+	// Reset leader
 	pm.state.ResetLeader()
-	pm.state.ResetForwardedRequestsLog()
-	log.Infof("[PhaseTimeoutRoutine] Reset forwarded requests log of ballot number: %s", utils.LoggingString(currentballotnumber))
+	log.Infof("[PhaseTimeoutRoutine] Reset leader of ballot number: %s", utils.LoggingString(currentballotnumber))
 
 	// Handle the prepare message log
 	promised, highestBallotNumber, _ := pm.PrepareQueueHandler(expiredTime)
@@ -86,7 +85,7 @@ func (pm *PhaseManager) leaderElectionHandler(expiredTime time.Time) (bool, bool
 	log.Infof("[PhaseTimeoutRoutine] Not promised; initiating prepare handler")
 
 	// If not promised, initiate prepare handler
-	newBallotNumber := &paxospb.BallotNumber{N: highestBallotNumber.N + 1, NodeID: pm.state.id}
+	newBallotNumber := &pb.BallotNumber{N: highestBallotNumber.N + 1, NodeID: pm.state.id}
 
 	// Update state
 	pm.state.SetBallotNumber(newBallotNumber)

@@ -5,6 +5,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 )
@@ -15,11 +16,11 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	currentBallotNumber := p.state.GetBallotNumber()
 
 	// Assign a sequence number and create a record if it doesn't exist
-	sequenceNum, created := p.state.AssignSequenceNumberAndCreateRecord(currentBallotNumber, req)
+	sequenceNum, _ := p.state.AssignSequenceNumberAndCreateRecord(currentBallotNumber, req)
 	log.Infof("[Proposer] Assigned sequence number %d for request %s", sequenceNum, utils.LoggingString(req))
 
-	if created {
-		p.phaseManager.timer.IncrementWaitCountOrStart()
+	if p.state.StateLog.GetPendingCount() > 0 {
+		p.phaseManager.timer.StartIfNotRunning()
 	}
 
 	// Note: We are accepting the request even if the timer is expired; but this maybe handled in transfer.go where this function is called
@@ -72,7 +73,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 }
 
 // RunAcceptPhase sends an accept request to all peers and returns the response from each peer
-func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *paxospb.BallotNumber, req *bankpb.TransactionRequest) (bool, error) {
+func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *pb.BallotNumber, req *bankpb.TransactionRequest) (bool, error) {
 	// Set accepted flag and create accept message
 	p.state.StateLog.SetAccepted(sequenceNum)
 	acceptMessage := &paxospb.AcceptMessage{
@@ -101,7 +102,7 @@ func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *paxospb.Ballo
 }
 
 // RunCommitPhase commits the transaction request
-func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *paxospb.BallotNumber, req *bankpb.TransactionRequest) error {
+func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *pb.BallotNumber, req *bankpb.TransactionRequest) error {
 	// Set committed flag and create commit message
 	p.state.StateLog.SetCommitted(sequenceNum)
 	commitMessage := &paxospb.CommitMessage{
@@ -121,13 +122,20 @@ func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *paxospb.Ballo
 			ResultCh:    resultCh,
 		}
 		<-resultCh
+
+		// Check if pending count is 0
+		if p.state.StateLog.GetPendingCount() > 0 {
+			p.phaseManager.timer.Reset()
+		} else {
+			p.phaseManager.timer.StopIfRunning()
+		}
 	}
 
 	return nil
 }
 
 // RunNewViewPhase runs the new view phase
-func (p *Proposer) RunNewViewPhase(ballotNumber *paxospb.BallotNumber, checkpointedSequenceNum int64, acceptMessages []*paxospb.AcceptMessage) {
+func (p *Proposer) RunNewViewPhase(ballotNumber *pb.BallotNumber, checkpointedSequenceNum int64, acceptMessages []*paxospb.AcceptMessage) {
 	// Create new view message
 	newViewMessage := &paxospb.NewViewMessage{
 		B:           ballotNumber,

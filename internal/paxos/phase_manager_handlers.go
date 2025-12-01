@@ -5,12 +5,13 @@ import (
 	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
+	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 )
 
 // PrepareQueueHandler handles the prepare messages queued on timeout
-func (pm *PhaseManager) PrepareQueueHandler(expiredTime time.Time) (bool, *paxospb.BallotNumber, error) {
+func (pm *PhaseManager) PrepareQueueHandler(expiredTime time.Time) (bool, *pb.BallotNumber, error) {
 	// Get highest valid prepare message in log and if the message is valid
 	highestBallotNumber, valid := pm.GetHighestValidPrepareMessageInLog(expiredTime)
 	log.Infof("[PrepareQueueHandler] Highest valid prepare message in log: %s, valid: %t", utils.LoggingString(highestBallotNumber), valid)
@@ -40,7 +41,6 @@ func (pm *PhaseManager) PrepareQueueHandler(expiredTime time.Time) (bool, *paxos
 			log.Infof("[PrepareQueueHandler] Updating state for ballot number %s", utils.LoggingString(prepareMessageEntry.PrepareMessage.B))
 			pm.state.SetBallotNumber(prepareMessageEntry.PrepareMessage.B)
 			pm.state.SetLeader(prepareMessageEntry.PrepareMessage.B.NodeID)
-			pm.state.ResetForwardedRequestsLog()
 			pm.ResetTimerCtx()
 
 			// Respond true on channel
@@ -88,7 +88,7 @@ func (pm *PhaseManager) PrepareRequestHandler(prepareMessage *paxospb.PrepareMes
 
 // TODO: Improve design later
 // InitiatePrepareHandler initiates the prepare phase
-func (p *Proposer) InitiatePrepareHandler(ballotNumber *paxospb.BallotNumber) bool {
+func (p *Proposer) InitiatePrepareHandler(ballotNumber *pb.BallotNumber) bool {
 	// Create prepare message
 	prepareMessage := &paxospb.PrepareMessage{B: ballotNumber}
 
@@ -169,15 +169,14 @@ collectLoop:
 }
 
 // HandleBallotNumber validates and updates the ballot number when a higher ballot is received
-func (pm *PhaseManager) HandleBallotNumber(ballotNumber *paxospb.BallotNumber) bool {
+func (pm *PhaseManager) HandleBallotNumber(ballotNumber *pb.BallotNumber) bool {
 	// Compare ballot numbers; return true if ballot is valid and false if not
 	switch compareBallotNumbers(ballotNumber, pm.state.GetBallotNumber()) {
 	case 1:
 		// Update state and stop timer
 		pm.state.SetBallotNumber(ballotNumber)
 		pm.state.SetLeader(ballotNumber.NodeID)
-		pm.state.ResetForwardedRequestsLog()
-		pm.timer.Stop()
+		pm.timer.StopIfRunning()
 		pm.ResetTimerCtx()
 		// pm.ResetProposerCtx()
 		pm.CancelProposerCtx()

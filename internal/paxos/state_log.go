@@ -6,6 +6,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	"google.golang.org/protobuf/proto"
 )
@@ -19,7 +20,7 @@ type StateLog struct {
 
 // LogRecord is a struct that contains the log record for a transaction
 type LogRecord struct {
-	b           *paxospb.BallotNumber
+	b           *pb.BallotNumber
 	sequenceNum int64
 	request     *bankpb.TransactionRequest
 	accepted    bool
@@ -40,7 +41,7 @@ func (s *StateLog) GetSequenceNumber(request *bankpb.TransactionRequest) int64 {
 }
 
 // CreateRecordIfNotExists creates a new log record if not found
-func (s *StateLog) CreateRecordIfNotExists(ballotNumber *paxospb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest) bool {
+func (s *StateLog) CreateRecordIfNotExists(ballotNumber *pb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest) bool {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if _, exists := s.log[sequenceNum]; !exists {
@@ -82,7 +83,7 @@ func (s *StateLog) Delete(sequenceNum int64) {
 // }
 
 // GetBallotNumber returns the ballot number for a given sequence number
-func (s *StateLog) GetBallotNumber(sequenceNum int64) *paxospb.BallotNumber {
+func (s *StateLog) GetBallotNumber(sequenceNum int64) *pb.BallotNumber {
 	s.mutex.RLock()
 	defer s.mutex.RUnlock()
 	record, exists := s.log[sequenceNum]
@@ -181,6 +182,19 @@ func (s *StateLog) SetExecuted(sequenceNum int64) {
 	record.executed = true
 }
 
+// GetPendingCount returns the number of pending transactions
+func (s *StateLog) GetPendingCount() int64 {
+	s.mutex.RLock()
+	defer s.mutex.RUnlock()
+	pendingCount := int64(0)
+	for _, record := range s.log {
+		if !record.executed {
+			pendingCount++
+		}
+	}
+	return pendingCount
+}
+
 // GetAcceptedLog returns the accepted log
 func (s *StateLog) GetAcceptedLog() []*paxospb.AcceptedMessage {
 	s.mutex.RLock()
@@ -254,7 +268,7 @@ func CreateStateLog(id string) *StateLog {
 }
 
 // CreateLogRecord creates a new log record
-func createLogRecord(ballotNumber *paxospb.BallotNumber, sequenceNumber int64, request *bankpb.TransactionRequest) *LogRecord {
+func createLogRecord(ballotNumber *pb.BallotNumber, sequenceNumber int64, request *bankpb.TransactionRequest) *LogRecord {
 	return &LogRecord{
 		b:           ballotNumber,
 		sequenceNum: sequenceNumber,

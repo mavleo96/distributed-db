@@ -5,7 +5,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
-	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
+	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -13,11 +13,10 @@ import (
 type ServerState struct {
 	mutex                       sync.RWMutex
 	id                          string
-	b                           *paxospb.BallotNumber
+	b                           *pb.BallotNumber
 	leader                      string
 	lastExecutedSequenceNum     int64
 	lastCheckpointedSequenceNum int64
-	forwardedRequestsLog        []*bankpb.TransactionRequest
 
 	// Self-managed components
 	StateLog   *StateLog
@@ -46,14 +45,14 @@ func (s *ServerState) IsLeader() bool {
 }
 
 // GetBallotNumber returns the current ballot number
-func (s *ServerState) GetBallotNumber() *paxospb.BallotNumber {
+func (s *ServerState) GetBallotNumber() *pb.BallotNumber {
 	s.mutex.RLock()
 	defer s.mutex.RUnlock()
 	return s.b
 }
 
 // SetBallotNumber sets the current ballot number
-func (s *ServerState) SetBallotNumber(b *paxospb.BallotNumber) {
+func (s *ServerState) SetBallotNumber(b *pb.BallotNumber) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	s.b = b
@@ -61,7 +60,7 @@ func (s *ServerState) SetBallotNumber(b *paxospb.BallotNumber) {
 
 // TODO: improve design later
 // AssignSequenceNumberAndCreateRecord assigns a sequence number to a log record for a given digest and creates a new log record if not found
-func (s *ServerState) AssignSequenceNumberAndCreateRecord(ballotNumber *paxospb.BallotNumber, request *bankpb.TransactionRequest) (int64, bool) {
+func (s *ServerState) AssignSequenceNumberAndCreateRecord(ballotNumber *pb.BallotNumber, request *bankpb.TransactionRequest) (int64, bool) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	s.StateLog.mutex.Lock()
@@ -135,41 +134,14 @@ func (s *ServerState) MaxSequenceNum() int64 {
 	return utils.Max(utils.Keys(s.StateLog.log))
 }
 
-// AddForwardedRequest adds a forwarded request to the forwarded requests log
-func (s *ServerState) AddForwardedRequest(request *bankpb.TransactionRequest) {
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
-	s.forwardedRequestsLog = append(s.forwardedRequestsLog, request)
-}
-
-// InForwardedRequestsLog checks if a request is in the forwarded requests log
-func (s *ServerState) InForwardedRequestsLog(request *bankpb.TransactionRequest) bool {
-	s.mutex.RLock()
-	defer s.mutex.RUnlock()
-	for _, forwardRequest := range s.forwardedRequestsLog {
-		if proto.Equal(forwardRequest, request) {
-			return true
-		}
-	}
-	return false
-}
-
-// ResetForwardedRequestsLog resets the forwarded requests log
-func (s *ServerState) ResetForwardedRequestsLog() {
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
-	s.forwardedRequestsLog = make([]*bankpb.TransactionRequest, 0)
-}
-
 // Reset resets the server state
 func (s *ServerState) Reset() {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	s.b = &paxospb.BallotNumber{N: 0, NodeID: "n0"}
+	s.b = &pb.BallotNumber{N: 0, NodeID: "n0"}
 	s.leader = ""
 	s.lastExecutedSequenceNum = 0
 	s.lastCheckpointedSequenceNum = 0
-	s.forwardedRequestsLog = make([]*bankpb.TransactionRequest, 0)
 	s.StateLog.Reset()
 	s.DedupTable.Reset()
 }
@@ -179,11 +151,10 @@ func CreateServerState(id string) *ServerState {
 	return &ServerState{
 		mutex:                       sync.RWMutex{},
 		id:                          id,
-		b:                           &paxospb.BallotNumber{N: 0, NodeID: "n0"},
+		b:                           &pb.BallotNumber{N: 0, NodeID: "n0"},
 		leader:                      "",
 		lastExecutedSequenceNum:     0,
 		lastCheckpointedSequenceNum: 0,
-		forwardedRequestsLog:        make([]*bankpb.TransactionRequest, 0),
 		StateLog:                    CreateStateLog(id),
 		DedupTable:                  CreateDedupTable(),
 	}

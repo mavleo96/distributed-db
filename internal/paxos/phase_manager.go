@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/timer"
+	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -15,7 +16,7 @@ type PhaseManager struct {
 	id    string
 
 	// Components
-	timer *timer.SafeTimer
+	timer *timer.SimpleTimer
 	state *ServerState
 
 	// Timer context
@@ -36,7 +37,7 @@ type PhaseManager struct {
 	initiateElectionCh   chan InitiateElectionRequest
 
 	// Function pointers
-	initiatePrepareHandler func(ballotNumber *paxospb.BallotNumber) bool
+	initiatePrepareHandler func(ballotNumber *pb.BallotNumber) bool
 }
 
 // InitiateElectionRequest is the request to initiate election
@@ -115,7 +116,7 @@ func (pm *PhaseManager) GetPrepareMessageLog() []*PrepareMessageEntry {
 }
 
 // GetHighestValidPrepareMessageInLog gets the highest valid prepare message in the log
-func (pm *PhaseManager) GetHighestValidPrepareMessageInLog(expiryTime time.Time) (*paxospb.BallotNumber, bool) {
+func (pm *PhaseManager) GetHighestValidPrepareMessageInLog(expiryTime time.Time) (*pb.BallotNumber, bool) {
 	pm.mutex.Lock()
 	defer pm.mutex.Unlock()
 	highestBallotNumber := pm.state.GetBallotNumber()
@@ -151,7 +152,7 @@ func (pm *PhaseManager) Reset() {
 }
 
 // CreatePhaseManager creates a new phase manager instance
-func CreatePhaseManager(id string, state *ServerState, timer *timer.SafeTimer) *PhaseManager {
+func CreatePhaseManager(id string, state *ServerState, timer *timer.SimpleTimer) *PhaseManager {
 	// The phase manager is created in expired state
 	// and the phase change complete channel is used to signal that the phase change is complete
 	pm := &PhaseManager{

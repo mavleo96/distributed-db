@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -39,7 +40,7 @@ func FormattedLoggingString(t any) string {
 		return checkpointString(v)
 	case *bankpb.Transaction:
 		return transactionString(v)
-	case *paxospb.BallotNumber:
+	case *pb.BallotNumber:
 		return ballotNumberString(v)
 	default:
 		return fmt.Sprintf("%v", v)
@@ -76,7 +77,7 @@ func LoggingString(t any) string {
 		return checkpointString(v)
 	case *bankpb.Transaction:
 		return transactionString(v)
-	case *paxospb.BallotNumber:
+	case *pb.BallotNumber:
 		return ballotNumberString(v)
 	default:
 		return fmt.Sprintf("%v", v)
@@ -160,7 +161,8 @@ func transactionResponseString(x *bankpb.TransactionResponse) string {
 	if x == nil {
 		return "<REPLY, nil>"
 	}
-	return fmt.Sprintf("<REPLY, %s, %d, %d, %d>", ballotNumberString(&paxospb.BallotNumber{N: 0, NodeID: ""}), x.Timestamp, x.Sender, x.Result)
+	// return fmt.Sprintf("<REPLY, %s, %d, %d, %d>", ballotNumberString(&pb.BallotNumber{N: 0, NodeID: ""}), x.Timestamp, x.Sender, x.Result)
+	return fmt.Sprintf("<REPLY, %s, %d, %d, %d>", x.NodeID, x.Timestamp, x.Sender, x.Result)
 }
 
 func catchupRequestMessageString(x *paxospb.CatchupRequestMessage) string {
@@ -191,7 +193,7 @@ func catchupMessageString(x *paxospb.CatchupMessage, short bool) string {
 	return fmt.Sprintf("<CATCHUP, %s, %s, %s>", ballotNumberString(x.B), checkpointMessageString, commitMessageString)
 }
 
-func ballotNumberString(x *paxospb.BallotNumber) string {
+func ballotNumberString(x *pb.BallotNumber) string {
 	if x == nil {
 		return "<0, nil>"
 	}

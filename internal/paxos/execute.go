@@ -4,7 +4,6 @@ import (
 	"sync"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/database"
-	"github.com/mavleo96/2pc-mavleo96/internal/timer"
 )
 
 // Executor represents the executor for the Paxos server
@@ -16,7 +15,6 @@ type Executor struct {
 
 	// Components
 	checkpointer *CheckpointManager
-	timer        *timer.SafeTimer
 
 	// Database
 	db *database.Database
@@ -81,14 +79,13 @@ func (e *Executor) Reset() {
 }
 
 // CreateExecutor is used to create a new executor
-func CreateExecutor(state *ServerState, config *ServerConfig, db *database.Database, checkpointer *CheckpointManager, timer *timer.SafeTimer, executionTriggerCh chan ExecuteRequest, installCheckpointCh chan CheckpointInstallRequest) *Executor {
+func CreateExecutor(state *ServerState, config *ServerConfig, db *database.Database, checkpointer *CheckpointManager, executionTriggerCh chan ExecuteRequest, installCheckpointCh chan CheckpointInstallRequest) *Executor {
 	return &Executor{
 		mutex:               sync.RWMutex{},
 		state:               state,
 		config:              config,
 		executeQueue:        make(map[int64][]ExecuteRequest),
 		checkpointer:        checkpointer,
-		timer:               timer,
 		db:                  db,
 		executionTriggerCh:  executionTriggerCh,
 		installCheckpointCh: installCheckpointCh,

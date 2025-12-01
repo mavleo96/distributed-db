@@ -8,6 +8,7 @@ package paxospb
 
 import (
 	bank "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	common "github.com/mavleo96/2pc-mavleo96/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
@@ -122,7 +123,7 @@ func (x *ResetRequest) GetInitBalance() int64 {
 
 type PrepareMessage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	B             *BallotNumber          `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
+	B             *common.BallotNumber   `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -157,7 +158,7 @@ func (*PrepareMessage) Descriptor() ([]byte, []int) {
 	return file_paxos_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *PrepareMessage) GetB() *BallotNumber {
+func (x *PrepareMessage) GetB() *common.BallotNumber {
 	if x != nil {
 		return x.B
 	}
@@ -166,7 +167,7 @@ func (x *PrepareMessage) GetB() *BallotNumber {
 
 type AckMessage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	B             *BallotNumber          `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
+	B             *common.BallotNumber   `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
 	SequenceNum   int64                  `protobuf:"varint,2,opt,name=sequenceNum,proto3" json:"sequenceNum,omitempty"`
 	AcceptLog     []*AcceptedMessage     `protobuf:"bytes,3,rep,name=acceptLog,proto3" json:"acceptLog,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -203,7 +204,7 @@ func (*AckMessage) Descriptor() ([]byte, []int) {
 	return file_paxos_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *AckMessage) GetB() *BallotNumber {
+func (x *AckMessage) GetB() *common.BallotNumber {
 	if x != nil {
 		return x.B
 	}
@@ -224,61 +225,9 @@ func (x *AckMessage) GetAcceptLog() []*AcceptedMessage {
 	return nil
 }
 
-type BallotNumber struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	N             int64                  `protobuf:"varint,1,opt,name=n,proto3" json:"n,omitempty"`
-	NodeID        string                 `protobuf:"bytes,2,opt,name=nodeID,proto3" json:"nodeID,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *BallotNumber) Reset() {
-	*x = BallotNumber{}
-	mi := &file_paxos_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BallotNumber) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BallotNumber) ProtoMessage() {}
-
-func (x *BallotNumber) ProtoReflect() protoreflect.Message {
-	mi := &file_paxos_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use BallotNumber.ProtoReflect.Descriptor instead.
-func (*BallotNumber) Descriptor() ([]byte, []int) {
-	return file_paxos_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *BallotNumber) GetN() int64 {
-	if x != nil {
-		return x.N
-	}
-	return 0
-}
-
-func (x *BallotNumber) GetNodeID() string {
-	if x != nil {
-		return x.NodeID
-	}
-	return ""
-}
-
 type AcceptMessage struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
-	B             *BallotNumber            `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
+	B             *common.BallotNumber     `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
 	SequenceNum   int64                    `protobuf:"varint,2,opt,name=sequenceNum,proto3" json:"sequenceNum,omitempty"`
 	Message       *bank.TransactionRequest `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -287,7 +236,7 @@ type AcceptMessage struct {
 
 func (x *AcceptMessage) Reset() {
 	*x = AcceptMessage{}
-	mi := &file_paxos_proto_msgTypes[5]
+	mi := &file_paxos_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -299,7 +248,7 @@ func (x *AcceptMessage) String() string {
 func (*AcceptMessage) ProtoMessage() {}
 
 func (x *AcceptMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_paxos_proto_msgTypes[5]
+	mi := &file_paxos_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -312,10 +261,10 @@ func (x *AcceptMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptMessage.ProtoReflect.Descriptor instead.
 func (*AcceptMessage) Descriptor() ([]byte, []int) {
-	return file_paxos_proto_rawDescGZIP(), []int{5}
+	return file_paxos_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *AcceptMessage) GetB() *BallotNumber {
+func (x *AcceptMessage) GetB() *common.BallotNumber {
 	if x != nil {
 		return x.B
 	}
@@ -338,7 +287,7 @@ func (x *AcceptMessage) GetMessage() *bank.TransactionRequest {
 
 type AcceptedMessage struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
-	B             *BallotNumber            `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
+	B             *common.BallotNumber     `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
 	SequenceNum   int64                    `protobuf:"varint,2,opt,name=sequenceNum,proto3" json:"sequenceNum,omitempty"`
 	Message       *bank.TransactionRequest `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	NodeID        string                   `protobuf:"bytes,4,opt,name=nodeID,proto3" json:"nodeID,omitempty"`
@@ -348,7 +297,7 @@ type AcceptedMessage struct {
 
 func (x *AcceptedMessage) Reset() {
 	*x = AcceptedMessage{}
-	mi := &file_paxos_proto_msgTypes[6]
+	mi := &file_paxos_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -360,7 +309,7 @@ func (x *AcceptedMessage) String() string {
 func (*AcceptedMessage) ProtoMessage() {}
 
 func (x *AcceptedMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_paxos_proto_msgTypes[6]
+	mi := &file_paxos_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -373,10 +322,10 @@ func (x *AcceptedMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptedMessage.ProtoReflect.Descriptor instead.
 func (*AcceptedMessage) Descriptor() ([]byte, []int) {
-	return file_paxos_proto_rawDescGZIP(), []int{6}
+	return file_paxos_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *AcceptedMessage) GetB() *BallotNumber {
+func (x *AcceptedMessage) GetB() *common.BallotNumber {
 	if x != nil {
 		return x.B
 	}
@@ -406,7 +355,7 @@ func (x *AcceptedMessage) GetNodeID() string {
 
 type CommitMessage struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
-	B             *BallotNumber            `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
+	B             *common.BallotNumber     `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
 	SequenceNum   int64                    `protobuf:"varint,2,opt,name=sequenceNum,proto3" json:"sequenceNum,omitempty"`
 	Message       *bank.TransactionRequest `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -415,7 +364,7 @@ type CommitMessage struct {
 
 func (x *CommitMessage) Reset() {
 	*x = CommitMessage{}
-	mi := &file_paxos_proto_msgTypes[7]
+	mi := &file_paxos_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -427,7 +376,7 @@ func (x *CommitMessage) String() string {
 func (*CommitMessage) ProtoMessage() {}
 
 func (x *CommitMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_paxos_proto_msgTypes[7]
+	mi := &file_paxos_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -440,10 +389,10 @@ func (x *CommitMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitMessage.ProtoReflect.Descriptor instead.
 func (*CommitMessage) Descriptor() ([]byte, []int) {
-	return file_paxos_proto_rawDescGZIP(), []int{7}
+	return file_paxos_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *CommitMessage) GetB() *BallotNumber {
+func (x *CommitMessage) GetB() *common.BallotNumber {
 	if x != nil {
 		return x.B
 	}
@@ -474,7 +423,7 @@ type CheckpointMessage struct {
 
 func (x *CheckpointMessage) Reset() {
 	*x = CheckpointMessage{}
-	mi := &file_paxos_proto_msgTypes[8]
+	mi := &file_paxos_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -486,7 +435,7 @@ func (x *CheckpointMessage) String() string {
 func (*CheckpointMessage) ProtoMessage() {}
 
 func (x *CheckpointMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_paxos_proto_msgTypes[8]
+	mi := &file_paxos_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -499,7 +448,7 @@ func (x *CheckpointMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckpointMessage.ProtoReflect.Descriptor instead.
 func (*CheckpointMessage) Descriptor() ([]byte, []int) {
-	return file_paxos_proto_rawDescGZIP(), []int{8}
+	return file_paxos_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CheckpointMessage) GetSequenceNum() int64 {
@@ -526,7 +475,7 @@ type GetCheckpointMessage struct {
 
 func (x *GetCheckpointMessage) Reset() {
 	*x = GetCheckpointMessage{}
-	mi := &file_paxos_proto_msgTypes[9]
+	mi := &file_paxos_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -538,7 +487,7 @@ func (x *GetCheckpointMessage) String() string {
 func (*GetCheckpointMessage) ProtoMessage() {}
 
 func (x *GetCheckpointMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_paxos_proto_msgTypes[9]
+	mi := &file_paxos_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -551,7 +500,7 @@ func (x *GetCheckpointMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCheckpointMessage.ProtoReflect.Descriptor instead.
 func (*GetCheckpointMessage) Descriptor() ([]byte, []int) {
-	return file_paxos_proto_rawDescGZIP(), []int{9}
+	return file_paxos_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetCheckpointMessage) GetSequenceNum() int64 {
@@ -579,7 +528,7 @@ type Checkpoint struct {
 
 func (x *Checkpoint) Reset() {
 	*x = Checkpoint{}
-	mi := &file_paxos_proto_msgTypes[10]
+	mi := &file_paxos_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -591,7 +540,7 @@ func (x *Checkpoint) String() string {
 func (*Checkpoint) ProtoMessage() {}
 
 func (x *Checkpoint) ProtoReflect() protoreflect.Message {
-	mi := &file_paxos_proto_msgTypes[10]
+	mi := &file_paxos_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -604,7 +553,7 @@ func (x *Checkpoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Checkpoint.ProtoReflect.Descriptor instead.
 func (*Checkpoint) Descriptor() ([]byte, []int) {
-	return file_paxos_proto_rawDescGZIP(), []int{10}
+	return file_paxos_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Checkpoint) GetSequenceNum() int64 {
@@ -630,7 +579,7 @@ func (x *Checkpoint) GetSnapshot() map[int64]int64 {
 
 type NewViewMessage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	B             *BallotNumber          `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
+	B             *common.BallotNumber   `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
 	SequenceNum   int64                  `protobuf:"varint,2,opt,name=sequenceNum,proto3" json:"sequenceNum,omitempty"`
 	AcceptLog     []*AcceptMessage       `protobuf:"bytes,3,rep,name=acceptLog,proto3" json:"acceptLog,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -639,7 +588,7 @@ type NewViewMessage struct {
 
 func (x *NewViewMessage) Reset() {
 	*x = NewViewMessage{}
-	mi := &file_paxos_proto_msgTypes[11]
+	mi := &file_paxos_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -651,7 +600,7 @@ func (x *NewViewMessage) String() string {
 func (*NewViewMessage) ProtoMessage() {}
 
 func (x *NewViewMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_paxos_proto_msgTypes[11]
+	mi := &file_paxos_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -664,10 +613,10 @@ func (x *NewViewMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewViewMessage.ProtoReflect.Descriptor instead.
 func (*NewViewMessage) Descriptor() ([]byte, []int) {
-	return file_paxos_proto_rawDescGZIP(), []int{11}
+	return file_paxos_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *NewViewMessage) GetB() *BallotNumber {
+func (x *NewViewMessage) GetB() *common.BallotNumber {
 	if x != nil {
 		return x.B
 	}
@@ -698,7 +647,7 @@ type CatchupRequestMessage struct {
 
 func (x *CatchupRequestMessage) Reset() {
 	*x = CatchupRequestMessage{}
-	mi := &file_paxos_proto_msgTypes[12]
+	mi := &file_paxos_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -710,7 +659,7 @@ func (x *CatchupRequestMessage) String() string {
 func (*CatchupRequestMessage) ProtoMessage() {}
 
 func (x *CatchupRequestMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_paxos_proto_msgTypes[12]
+	mi := &file_paxos_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -723,7 +672,7 @@ func (x *CatchupRequestMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatchupRequestMessage.ProtoReflect.Descriptor instead.
 func (*CatchupRequestMessage) Descriptor() ([]byte, []int) {
-	return file_paxos_proto_rawDescGZIP(), []int{12}
+	return file_paxos_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CatchupRequestMessage) GetNodeID() string {
@@ -742,7 +691,7 @@ func (x *CatchupRequestMessage) GetSequenceNum() int64 {
 
 type CatchupMessage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	B             *BallotNumber          `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
+	B             *common.BallotNumber   `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
 	Checkpoint    *Checkpoint            `protobuf:"bytes,2,opt,name=checkpoint,proto3" json:"checkpoint,omitempty"`
 	CommitLog     []*CommitMessage       `protobuf:"bytes,3,rep,name=commitLog,proto3" json:"commitLog,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -751,7 +700,7 @@ type CatchupMessage struct {
 
 func (x *CatchupMessage) Reset() {
 	*x = CatchupMessage{}
-	mi := &file_paxos_proto_msgTypes[13]
+	mi := &file_paxos_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -763,7 +712,7 @@ func (x *CatchupMessage) String() string {
 func (*CatchupMessage) ProtoMessage() {}
 
 func (x *CatchupMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_paxos_proto_msgTypes[13]
+	mi := &file_paxos_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -776,10 +725,10 @@ func (x *CatchupMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatchupMessage.ProtoReflect.Descriptor instead.
 func (*CatchupMessage) Descriptor() ([]byte, []int) {
-	return file_paxos_proto_rawDescGZIP(), []int{13}
+	return file_paxos_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *CatchupMessage) GetB() *BallotNumber {
+func (x *CatchupMessage) GetB() *common.BallotNumber {
 	if x != nil {
 		return x.B
 	}
@@ -805,7 +754,7 @@ var File_paxos_proto protoreflect.FileDescriptor
 const file_paxos_proto_rawDesc = "" +
 	"\n" +
 	"\vpaxos.proto\x12\x02pb\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1egoogle/protobuf/wrappers.proto\x1a\n" +
-	"bank.proto\"K\n" +
+	"bank.proto\x1a\fcommon.proto\"K\n" +
 	"\rStatusRequest\x12\x18\n" +
 	"\atestSet\x18\x01 \x01(\x03R\atestSet\x12 \n" +
 	"\vsequenceNum\x18\x02 \x01(\x03R\vsequenceNum\"0\n" +
@@ -817,10 +766,7 @@ const file_paxos_proto_rawDesc = "" +
 	"AckMessage\x12\x1e\n" +
 	"\x01b\x18\x01 \x01(\v2\x10.pb.BallotNumberR\x01b\x12 \n" +
 	"\vsequenceNum\x18\x02 \x01(\x03R\vsequenceNum\x121\n" +
-	"\tacceptLog\x18\x03 \x03(\v2\x13.pb.AcceptedMessageR\tacceptLog\"4\n" +
-	"\fBallotNumber\x12\f\n" +
-	"\x01n\x18\x01 \x01(\x03R\x01n\x12\x16\n" +
-	"\x06nodeID\x18\x02 \x01(\tR\x06nodeID\"\x83\x01\n" +
+	"\tacceptLog\x18\x03 \x03(\v2\x13.pb.AcceptedMessageR\tacceptLog\"\x83\x01\n" +
 	"\rAcceptMessage\x12\x1e\n" +
 	"\x01b\x18\x01 \x01(\v2\x10.pb.BallotNumberR\x01b\x12 \n" +
 	"\vsequenceNum\x18\x02 \x01(\x03R\vsequenceNum\x120\n" +
@@ -889,54 +835,54 @@ func file_paxos_proto_rawDescGZIP() []byte {
 	return file_paxos_proto_rawDescData
 }
 
-var file_paxos_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_paxos_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_paxos_proto_goTypes = []any{
 	(*StatusRequest)(nil),            // 0: pb.StatusRequest
 	(*ResetRequest)(nil),             // 1: pb.ResetRequest
 	(*PrepareMessage)(nil),           // 2: pb.PrepareMessage
 	(*AckMessage)(nil),               // 3: pb.AckMessage
-	(*BallotNumber)(nil),             // 4: pb.BallotNumber
-	(*AcceptMessage)(nil),            // 5: pb.AcceptMessage
-	(*AcceptedMessage)(nil),          // 6: pb.AcceptedMessage
-	(*CommitMessage)(nil),            // 7: pb.CommitMessage
-	(*CheckpointMessage)(nil),        // 8: pb.CheckpointMessage
-	(*GetCheckpointMessage)(nil),     // 9: pb.GetCheckpointMessage
-	(*Checkpoint)(nil),               // 10: pb.Checkpoint
-	(*NewViewMessage)(nil),           // 11: pb.NewViewMessage
-	(*CatchupRequestMessage)(nil),    // 12: pb.CatchupRequestMessage
-	(*CatchupMessage)(nil),           // 13: pb.CatchupMessage
-	nil,                              // 14: pb.Checkpoint.SnapshotEntry
+	(*AcceptMessage)(nil),            // 4: pb.AcceptMessage
+	(*AcceptedMessage)(nil),          // 5: pb.AcceptedMessage
+	(*CommitMessage)(nil),            // 6: pb.CommitMessage
+	(*CheckpointMessage)(nil),        // 7: pb.CheckpointMessage
+	(*GetCheckpointMessage)(nil),     // 8: pb.GetCheckpointMessage
+	(*Checkpoint)(nil),               // 9: pb.Checkpoint
+	(*NewViewMessage)(nil),           // 10: pb.NewViewMessage
+	(*CatchupRequestMessage)(nil),    // 11: pb.CatchupRequestMessage
+	(*CatchupMessage)(nil),           // 12: pb.CatchupMessage
+	nil,                              // 13: pb.Checkpoint.SnapshotEntry
+	(*common.BallotNumber)(nil),      // 14: pb.BallotNumber
 	(*bank.TransactionRequest)(nil),  // 15: pb.TransactionRequest
 	(*wrapperspb.Int64Value)(nil),    // 16: google.protobuf.Int64Value
 	(*bank.TransactionResponse)(nil), // 17: pb.TransactionResponse
 	(*emptypb.Empty)(nil),            // 18: google.protobuf.Empty
 }
 var file_paxos_proto_depIdxs = []int32{
-	4,  // 0: pb.PrepareMessage.b:type_name -> pb.BallotNumber
-	4,  // 1: pb.AckMessage.b:type_name -> pb.BallotNumber
-	6,  // 2: pb.AckMessage.acceptLog:type_name -> pb.AcceptedMessage
-	4,  // 3: pb.AcceptMessage.b:type_name -> pb.BallotNumber
+	14, // 0: pb.PrepareMessage.b:type_name -> pb.BallotNumber
+	14, // 1: pb.AckMessage.b:type_name -> pb.BallotNumber
+	5,  // 2: pb.AckMessage.acceptLog:type_name -> pb.AcceptedMessage
+	14, // 3: pb.AcceptMessage.b:type_name -> pb.BallotNumber
 	15, // 4: pb.AcceptMessage.message:type_name -> pb.TransactionRequest
-	4,  // 5: pb.AcceptedMessage.b:type_name -> pb.BallotNumber
+	14, // 5: pb.AcceptedMessage.b:type_name -> pb.BallotNumber
 	15, // 6: pb.AcceptedMessage.message:type_name -> pb.TransactionRequest
-	4,  // 7: pb.CommitMessage.b:type_name -> pb.BallotNumber
+	14, // 7: pb.CommitMessage.b:type_name -> pb.BallotNumber
 	15, // 8: pb.CommitMessage.message:type_name -> pb.TransactionRequest
-	14, // 9: pb.Checkpoint.snapshot:type_name -> pb.Checkpoint.SnapshotEntry
-	4,  // 10: pb.NewViewMessage.b:type_name -> pb.BallotNumber
-	5,  // 11: pb.NewViewMessage.acceptLog:type_name -> pb.AcceptMessage
-	4,  // 12: pb.CatchupMessage.b:type_name -> pb.BallotNumber
-	10, // 13: pb.CatchupMessage.checkpoint:type_name -> pb.Checkpoint
-	7,  // 14: pb.CatchupMessage.commitLog:type_name -> pb.CommitMessage
+	13, // 9: pb.Checkpoint.snapshot:type_name -> pb.Checkpoint.SnapshotEntry
+	14, // 10: pb.NewViewMessage.b:type_name -> pb.BallotNumber
+	4,  // 11: pb.NewViewMessage.acceptLog:type_name -> pb.AcceptMessage
+	14, // 12: pb.CatchupMessage.b:type_name -> pb.BallotNumber
+	9,  // 13: pb.CatchupMessage.checkpoint:type_name -> pb.Checkpoint
+	6,  // 14: pb.CatchupMessage.commitLog:type_name -> pb.CommitMessage
 	15, // 15: pb.PaxosNode.TransferRequest:input_type -> pb.TransactionRequest
 	15, // 16: pb.PaxosNode.ReadOnlyRequest:input_type -> pb.TransactionRequest
 	15, // 17: pb.PaxosNode.ForwardRequest:input_type -> pb.TransactionRequest
 	2,  // 18: pb.PaxosNode.PrepareRequest:input_type -> pb.PrepareMessage
-	5,  // 19: pb.PaxosNode.AcceptRequest:input_type -> pb.AcceptMessage
-	7,  // 20: pb.PaxosNode.CommitRequest:input_type -> pb.CommitMessage
-	8,  // 21: pb.PaxosNode.CheckpointRequest:input_type -> pb.CheckpointMessage
-	11, // 22: pb.PaxosNode.NewViewRequest:input_type -> pb.NewViewMessage
-	12, // 23: pb.PaxosNode.CatchupRequest:input_type -> pb.CatchupRequestMessage
-	9,  // 24: pb.PaxosNode.GetCheckpoint:input_type -> pb.GetCheckpointMessage
+	4,  // 19: pb.PaxosNode.AcceptRequest:input_type -> pb.AcceptMessage
+	6,  // 20: pb.PaxosNode.CommitRequest:input_type -> pb.CommitMessage
+	7,  // 21: pb.PaxosNode.CheckpointRequest:input_type -> pb.CheckpointMessage
+	10, // 22: pb.PaxosNode.NewViewRequest:input_type -> pb.NewViewMessage
+	11, // 23: pb.PaxosNode.CatchupRequest:input_type -> pb.CatchupRequestMessage
+	8,  // 24: pb.PaxosNode.GetCheckpoint:input_type -> pb.GetCheckpointMessage
 	16, // 25: pb.PaxosNode.PrintLog:input_type -> google.protobuf.Int64Value
 	16, // 26: pb.PaxosNode.PrintDB:input_type -> google.protobuf.Int64Value
 	0,  // 27: pb.PaxosNode.PrintStatus:input_type -> pb.StatusRequest
@@ -945,12 +891,12 @@ var file_paxos_proto_depIdxs = []int32{
 	17, // 30: pb.PaxosNode.ReadOnlyRequest:output_type -> pb.TransactionResponse
 	18, // 31: pb.PaxosNode.ForwardRequest:output_type -> google.protobuf.Empty
 	3,  // 32: pb.PaxosNode.PrepareRequest:output_type -> pb.AckMessage
-	6,  // 33: pb.PaxosNode.AcceptRequest:output_type -> pb.AcceptedMessage
+	5,  // 33: pb.PaxosNode.AcceptRequest:output_type -> pb.AcceptedMessage
 	18, // 34: pb.PaxosNode.CommitRequest:output_type -> google.protobuf.Empty
 	18, // 35: pb.PaxosNode.CheckpointRequest:output_type -> google.protobuf.Empty
-	6,  // 36: pb.PaxosNode.NewViewRequest:output_type -> pb.AcceptedMessage
-	13, // 37: pb.PaxosNode.CatchupRequest:output_type -> pb.CatchupMessage
-	10, // 38: pb.PaxosNode.GetCheckpoint:output_type -> pb.Checkpoint
+	5,  // 36: pb.PaxosNode.NewViewRequest:output_type -> pb.AcceptedMessage
+	12, // 37: pb.PaxosNode.CatchupRequest:output_type -> pb.CatchupMessage
+	9,  // 38: pb.PaxosNode.GetCheckpoint:output_type -> pb.Checkpoint
 	18, // 39: pb.PaxosNode.PrintLog:output_type -> google.protobuf.Empty
 	18, // 40: pb.PaxosNode.PrintDB:output_type -> google.protobuf.Empty
 	18, // 41: pb.PaxosNode.PrintStatus:output_type -> google.protobuf.Empty
@@ -973,7 +919,7 @@ func file_paxos_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_paxos_proto_rawDesc), len(file_paxos_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
