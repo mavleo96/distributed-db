@@ -9,7 +9,7 @@ import (
 // Acceptor structure handles acceptor logic for backup node
 type Acceptor struct {
 	id       string
-	StateLog *statelog.StateLog
+	stateLog *statelog.StateLog
 	config   *PaxosConfig
 	peers    map[string]*models.Node
 
@@ -28,7 +28,7 @@ func (a *Acceptor) Reset() {
 func CreateAcceptor(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers map[string]*models.Node, phaseManager *PhaseManager, checkpointer *CheckpointManager, executor ExecutorInterface) *Acceptor {
 	return &Acceptor{
 		id:           id,
-		StateLog:     stateLog,
+		stateLog:     stateLog,
 		config:       config,
 		peers:        peers,
 		phaseManager: phaseManager,

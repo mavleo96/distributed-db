@@ -12,7 +12,7 @@ import (
 type CheckpointManager struct {
 	mutex    sync.RWMutex
 	id       string
-	StateLog *statelog.StateLog
+	stateLog *statelog.StateLog
 	config   *PaxosConfig
 	peers    map[string]*models.Node
 
@@ -61,7 +61,7 @@ func CreateCheckpointManager(id string, stateLog *statelog.StateLog, config *Pax
 	return &CheckpointManager{
 		mutex:                sync.RWMutex{},
 		id:                   id,
-		StateLog:             stateLog,
+		stateLog:             stateLog,
 		config:               config,
 		peers:                peers,
 		executor:             executor,

@@ -31,21 +31,48 @@ func (s *StateLog) GetSequenceNumber(request *bankpb.TransactionRequest) int64 {
 	return 0
 }
 
+// AssignSequenceNumberAndCreateRecord assigns a sequence number to a log record for a given digest and creates a new log record if not found
+func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *pb.BallotNumber, request *bankpb.TransactionRequest) int64 {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	// Check if request is already in log record
+	for sequenceNum := range s.log {
+		record, exists := s.log[sequenceNum]
+		if !exists {
+			continue
+		}
+		if record != nil && proto.Equal(record.request, request) {
+			if utils.CompareBallotNumbers(ballotNumber, record.b) == 1 {
+				record.b = ballotNumber
+				return record.sequenceNum
+			}
+			return record.sequenceNum
+		}
+	}
+
+	// If request is not in log record, assign new sequence number
+	sequenceNum := s.lastCheckpointedSequenceNum + 1
+	if utils.Max(utils.Keys(s.log)) != 0 {
+		sequenceNum = utils.Max(utils.Keys(s.log)) + 1
+	}
+	s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request)
+
+	return sequenceNum
+}
+
 // CreateRecordIfNotExists creates a new log record if not found
-func (s *StateLog) CreateRecordIfNotExists(ballotNumber *pb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest) bool {
+func (s *StateLog) CreateRecordIfNotExists(ballotNumber *pb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if _, exists := s.log[sequenceNum]; !exists {
 		s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request)
-		return true
 	}
 	// if ballotNumberIsHigher(s.log[sequenceNum].b, ballotNumber) {
 	if utils.CompareBallotNumbers(ballotNumber, s.log[sequenceNum].b) == 1 {
 		s.log[sequenceNum].b = ballotNumber
 		s.log[sequenceNum].request = request
-		return true
 	}
-	return false
 }
 
 // Exists returns true if the log record exists for a given sequence number
@@ -200,36 +227,6 @@ func (s *StateLog) UpdateLastCheckpointedSequenceNum(sequenceNum int64) {
 	if sequenceNum > s.lastCheckpointedSequenceNum {
 		s.lastCheckpointedSequenceNum = sequenceNum
 	}
-}
-
-// AssignSequenceNumberAndCreateRecord assigns a sequence number to a log record for a given digest and creates a new log record if not found
-func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *pb.BallotNumber, request *bankpb.TransactionRequest) (int64, bool) {
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
-
-	// Check if request is already in log record
-	for sequenceNum := range s.log {
-		record, exists := s.log[sequenceNum]
-		if !exists {
-			continue
-		}
-		if record != nil && proto.Equal(record.request, request) {
-			if utils.CompareBallotNumbers(ballotNumber, record.b) == 1 {
-				record.b = ballotNumber
-				return record.sequenceNum, true
-			}
-			return record.sequenceNum, false
-		}
-	}
-
-	// If request is not in log record, assign new sequence number
-	sequenceNum := s.lastCheckpointedSequenceNum + 1
-	if utils.Max(utils.Keys(s.log)) != 0 {
-		sequenceNum = utils.Max(utils.Keys(s.log)) + 1
-	}
-	s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request)
-
-	return sequenceNum, true
 }
 
 // GetAcceptedLog returns the accepted log

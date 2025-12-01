@@ -20,20 +20,20 @@ func (a *Acceptor) AcceptRequestHandler(acceptMessage *paxospb.AcceptMessage) (*
 	}
 
 	// Ignore if below checkpointed sequence number
-	if acceptMessage.SequenceNum <= a.StateLog.GetLastCheckpointedSequenceNum() {
-		log.Infof("[Acceptor] Ignored accept request for sequence number %d since it is below checkpointed sequence number %d", acceptMessage.SequenceNum, a.StateLog.GetLastCheckpointedSequenceNum())
+	if acceptMessage.SequenceNum <= a.stateLog.GetLastCheckpointedSequenceNum() {
+		log.Infof("[Acceptor] Ignored accept request for sequence number %d since it is below checkpointed sequence number %d", acceptMessage.SequenceNum, a.stateLog.GetLastCheckpointedSequenceNum())
 		// return nil, status.Errorf(codes.FailedPrecondition, "sequence number is below checkpointed sequence number")
 		return nil, nil
 	}
 
 	// Create record if not exists
-	a.StateLog.CreateRecordIfNotExists(acceptMessage.B, acceptMessage.SequenceNum, acceptMessage.Message)
-	if a.StateLog.GetPendingCount() > 0 {
+	a.stateLog.CreateRecordIfNotExists(acceptMessage.B, acceptMessage.SequenceNum, acceptMessage.Message)
+	if a.stateLog.GetPendingCount() > 0 {
 		a.phaseManager.Timer.StartIfNotRunning()
 	}
 
 	// Update record state
-	a.StateLog.SetAccepted(acceptMessage.SequenceNum)
+	a.stateLog.SetAccepted(acceptMessage.SequenceNum)
 	log.Infof("[Acceptor] Accepted %s", utils.LoggingString(acceptMessage))
 
 	return &paxospb.AcceptedMessage{
@@ -54,24 +54,24 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 	}
 
 	// Ignore if below checkpointed sequence number
-	if commitMessage.SequenceNum <= a.StateLog.GetLastCheckpointedSequenceNum() {
-		log.Infof("[Acceptor] Ignored commit request for sequence number %d since it is below checkpointed sequence number %d", commitMessage.SequenceNum, a.StateLog.GetLastCheckpointedSequenceNum())
+	if commitMessage.SequenceNum <= a.stateLog.GetLastCheckpointedSequenceNum() {
+		log.Infof("[Acceptor] Ignored commit request for sequence number %d since it is below checkpointed sequence number %d", commitMessage.SequenceNum, a.stateLog.GetLastCheckpointedSequenceNum())
 		// return &emptypb.Empty{}, status.Errorf(codes.FailedPrecondition, "sequence number is below checkpointed sequence number")
 		return &emptypb.Empty{}, nil
 	}
 
 	// Create record if not exists
-	a.StateLog.CreateRecordIfNotExists(commitMessage.B, commitMessage.SequenceNum, commitMessage.Message)
-	if a.StateLog.GetPendingCount() > 0 {
+	a.stateLog.CreateRecordIfNotExists(commitMessage.B, commitMessage.SequenceNum, commitMessage.Message)
+	if a.stateLog.GetPendingCount() > 0 {
 		a.phaseManager.Timer.StartIfNotRunning()
 	}
 
 	// Update record state
-	a.StateLog.SetCommitted(commitMessage.SequenceNum)
+	a.stateLog.SetCommitted(commitMessage.SequenceNum)
 	log.Infof("[Acceptor] Committed %s", utils.LoggingString(commitMessage))
 
 	// Trigger execution if not executed
-	if !a.StateLog.IsExecuted(commitMessage.SequenceNum) {
+	if !a.stateLog.IsExecuted(commitMessage.SequenceNum) {
 		resultCh := make(chan int64, 1)
 		a.executor.GetExecutionTriggerChannel() <- executor.ExecuteRequest{
 			SequenceNum: commitMessage.SequenceNum,
@@ -80,7 +80,7 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 		<-resultCh
 
 		// Check if pending count is 0
-		if a.StateLog.GetPendingCount() > 0 {
+		if a.stateLog.GetPendingCount() > 0 {
 			a.phaseManager.Timer.Reset()
 		} else {
 			a.phaseManager.Timer.StopIfRunning()

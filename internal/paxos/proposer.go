@@ -10,7 +10,7 @@ import (
 // Proposer structure handles proposer logic for leader node
 type Proposer struct {
 	id       string
-	StateLog *statelog.StateLog
+	stateLog *statelog.StateLog
 	config   *PaxosConfig
 	peers    map[string]*models.Node
 
@@ -33,7 +33,7 @@ func (p *Proposer) Reset() {
 func CreateProposer(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers map[string]*models.Node, phaseManager *PhaseManager, checkpointer *CheckpointManager, logger *Logger, executor ExecutorInterface) *Proposer {
 	return &Proposer{
 		id:           id,
-		StateLog:     stateLog,
+		stateLog:     stateLog,
 		config:       config,
 		peers:        peers,
 		logger:       logger,

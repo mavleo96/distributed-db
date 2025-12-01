@@ -17,10 +17,10 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	currentBallotNumber := p.phaseManager.GetBallotNumber()
 
 	// Assign a sequence number and create a record if it doesn't exist
-	sequenceNum, _ := p.StateLog.AssignSequenceNumberAndCreateRecord(currentBallotNumber, req)
+	sequenceNum := p.stateLog.AssignSequenceNumberAndCreateRecord(currentBallotNumber, req)
 	log.Infof("[Proposer] Assigned sequence number %d for request %s", sequenceNum, utils.LoggingString(req))
 
-	if p.StateLog.GetPendingCount() > 0 {
+	if p.stateLog.GetPendingCount() > 0 {
 		p.phaseManager.Timer.StartIfNotRunning()
 	}
 
@@ -32,10 +32,10 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	}
 
 	// Run accept phase and set accepted flag
-	if !p.StateLog.IsCommitted(sequenceNum) {
+	if !p.stateLog.IsCommitted(sequenceNum) {
 		acceptedCh := make(chan error, 1)
 		go func() {
-			accepted, err := p.RunAcceptPhase(sequenceNum, currentBallotNumber, p.StateLog.GetRequest(sequenceNum))
+			accepted, err := p.RunAcceptPhase(sequenceNum, currentBallotNumber, p.stateLog.GetRequest(sequenceNum))
 			if err != nil {
 				acceptedCh <- err
 			}
@@ -58,7 +58,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	}
 
 	// Run commit phase and set committed flag
-	err := p.RunCommitPhase(sequenceNum, currentBallotNumber, p.StateLog.GetRequest(sequenceNum))
+	err := p.RunCommitPhase(sequenceNum, currentBallotNumber, p.stateLog.GetRequest(sequenceNum))
 
 	// Send checkpoint message if sequence number is a multiple of k and purge
 	if err == nil && sequenceNum%p.config.K == 0 {
@@ -76,7 +76,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 // RunAcceptPhase sends an accept request to all peers and returns the response from each peer
 func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *pb.BallotNumber, req *bankpb.TransactionRequest) (bool, error) {
 	// Set accepted flag and create accept message
-	p.StateLog.SetAccepted(sequenceNum)
+	p.stateLog.SetAccepted(sequenceNum)
 	acceptMessage := &paxospb.AcceptMessage{
 		B:           ballotNumber,
 		SequenceNum: sequenceNum,
@@ -105,7 +105,7 @@ func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *pb.BallotNumb
 // RunCommitPhase commits the transaction request
 func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *pb.BallotNumber, req *bankpb.TransactionRequest) error {
 	// Set committed flag and create commit message
-	p.StateLog.SetCommitted(sequenceNum)
+	p.stateLog.SetCommitted(sequenceNum)
 	commitMessage := &paxospb.CommitMessage{
 		B:           ballotNumber,
 		SequenceNum: sequenceNum,
@@ -116,7 +116,7 @@ func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *pb.BallotNumb
 	go p.BroadcastCommitMessage(commitMessage)
 
 	// If not executed, trigger execution
-	if !p.StateLog.IsExecuted(sequenceNum) {
+	if !p.stateLog.IsExecuted(sequenceNum) {
 		resultCh := make(chan int64, 1)
 		p.executor.GetExecutionTriggerChannel() <- executor.ExecuteRequest{
 			SequenceNum: sequenceNum,
@@ -125,7 +125,7 @@ func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *pb.BallotNumb
 		<-resultCh
 
 		// Check if pending count is 0
-		if p.StateLog.GetPendingCount() > 0 {
+		if p.stateLog.GetPendingCount() > 0 {
 			p.phaseManager.Timer.Reset()
 		} else {
 			p.phaseManager.Timer.StopIfRunning()

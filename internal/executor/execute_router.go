@@ -64,7 +64,7 @@ executeLoop:
 				e.SetLastExecutedSequenceNum(i)
 
 				// Create checkpoint and save to checkpoint manager
-				if i%e.K == 0 {
+				if i%e.k == 0 {
 					dbState, err := e.db.GetDBState()
 					if err != nil {
 						log.Warn(err)

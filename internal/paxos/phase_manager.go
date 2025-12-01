@@ -23,7 +23,7 @@ type PhaseManager struct {
 
 	// Components
 	Timer    *timer.SimpleTimer
-	StateLog *statelog.StateLog
+	stateLog *statelog.StateLog
 
 	// Timer context
 	// Note: this context is owned by phase manager and not the timer
@@ -203,7 +203,7 @@ func CreatePhaseManager(id string, timer *timer.SimpleTimer, stateLog *statelog.
 		b:                    &pb.BallotNumber{N: 0, NodeID: "n0"},
 		leader:               "",
 		Timer:                timer,
-		StateLog:             stateLog,
+		stateLog:             stateLog,
 		prepareMessageLog:    make([]*PrepareMessageEntry, 0),
 		sendPrepareMessageCh: make(chan *PrepareMessageEntry, 10),
 		initiateElectionCh:   make(chan InitiateElectionRequest, 10),

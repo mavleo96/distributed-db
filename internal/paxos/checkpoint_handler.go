@@ -12,8 +12,8 @@ func (c *CheckpointManager) BackupCheckpointMessageHandler(checkpointMessage *pa
 	sequenceNum := checkpointMessage.SequenceNum
 
 	// Add check point message to check point log if higher or equal to last checkpointed sequence number
-	if sequenceNum <= c.StateLog.GetLastCheckpointedSequenceNum() {
-		log.Warnf("[CheckpointMessageHandler] Check point message for sequence number %d is not higher than last checkpointed sequence number (%d)", sequenceNum, c.StateLog.GetLastCheckpointedSequenceNum())
+	if sequenceNum <= c.stateLog.GetLastCheckpointedSequenceNum() {
+		log.Warnf("[CheckpointMessageHandler] Check point message for sequence number %d is not higher than last checkpointed sequence number (%d)", sequenceNum, c.stateLog.GetLastCheckpointedSequenceNum())
 		return
 	}
 
@@ -45,11 +45,11 @@ func (c *CheckpointManager) BackupTryCheckpointHandler(sequenceNum int64) {
 // Purge purges the logs, checkpoints, and checkpoint messages for a given sequence number
 func (c *CheckpointManager) Purge(sequenceNum int64) {
 	// Update last checkpointed sequence number
-	c.StateLog.UpdateLastCheckpointedSequenceNum(sequenceNum)
+	c.stateLog.UpdateLastCheckpointedSequenceNum(sequenceNum)
 	log.Infof("[CheckpointManager] Updated last checkpointed sequence number to %d", sequenceNum)
 
 	// Delete logs and checkpoints older than last checkpointed sequence number
-	c.StateLog.PurgeBelowOrEqual(sequenceNum)
+	c.stateLog.PurgeBelowOrEqual(sequenceNum)
 	c.executor.PurgeCheckpointBelow(sequenceNum)
 	c.PurgeCheckpointMessageBelow(sequenceNum)
 

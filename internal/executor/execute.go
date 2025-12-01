@@ -14,7 +14,7 @@ type Executor struct {
 	dedupTable              *statelog.DedupTable
 	executeQueue            map[int64][]ExecuteRequest // sequence number -> execute requests
 	lastExecutedSequenceNum int64
-	K                       int64
+	k                       int64
 
 	// Components
 	checkpointStore *CheckpointStore
@@ -123,14 +123,14 @@ func (e *Executor) Reset(InitBalance int64) {
 }
 
 // CreateExecutor is used to create a new executor
-func CreateExecutor(stateLog *statelog.StateLog, dedupTable *statelog.DedupTable, K int64, db *database.Database) *Executor {
+func CreateExecutor(stateLog *statelog.StateLog, dedupTable *statelog.DedupTable, k int64, db *database.Database) *Executor {
 	checkpointStore := CreateCheckpointStore()
 	return &Executor{
 		mutex:               sync.RWMutex{},
 		stateLog:            stateLog,
 		dedupTable:          dedupTable,
 		executeQueue:        make(map[int64][]ExecuteRequest),
-		K:                   K,
+		k:                   k,
 		checkpointStore:     checkpointStore,
 		db:                  db,
 		executionTriggerCh:  make(chan ExecuteRequest, 100),

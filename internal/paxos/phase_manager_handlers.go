@@ -78,8 +78,8 @@ func (pm *PhaseManager) PrepareRequestHandler(prepareMessage *paxospb.PrepareMes
 	log.Infof("[PrepareRequestHandler] Promised ballot number %s", utils.LoggingString(pm.GetBallotNumber()))
 
 	// Return ack message with accepted log
-	acceptedLog := pm.StateLog.GetAcceptedLog()
-	sequenceNum := pm.StateLog.GetLastCheckpointedSequenceNum()
+	acceptedLog := pm.stateLog.GetAcceptedLog()
+	sequenceNum := pm.stateLog.GetLastCheckpointedSequenceNum()
 	return &paxospb.AckMessage{
 		B:           prepareMessage.B,
 		SequenceNum: sequenceNum,
@@ -102,8 +102,8 @@ func (p *Proposer) InitiatePrepareHandler(ballotNumber *pb.BallotNumber) bool {
 	// Create ack message entry
 	ackMessageEntry := &paxospb.AckMessage{
 		B:           ballotNumber,
-		SequenceNum: p.StateLog.GetLastCheckpointedSequenceNum(),
-		AcceptLog:   p.StateLog.GetAcceptedLog(),
+		SequenceNum: p.stateLog.GetLastCheckpointedSequenceNum(),
+		AcceptLog:   p.stateLog.GetAcceptedLog(),
 	}
 	ackMessages := make([]*paxospb.AckMessage, 0)
 	ackMessages = append(ackMessages, ackMessageEntry)
@@ -133,7 +133,7 @@ collectLoop:
 	checkpointSequenceNum, acceptMessages := aggregateAckMessages(ballotNumber, ackMessages)
 
 	// Handle checkpoint
-	if checkpointSequenceNum > p.StateLog.GetLastCheckpointedSequenceNum() {
+	if checkpointSequenceNum > p.stateLog.GetLastCheckpointedSequenceNum() {
 		// Check if checkpoint is available
 		checkpoint := p.executor.GetCheckpoint(checkpointSequenceNum)
 		if checkpoint == nil {
@@ -157,8 +157,8 @@ collectLoop:
 
 	// Update state with new accept messages
 	for _, acceptMessage := range acceptMessages {
-		p.StateLog.CreateRecordIfNotExists(ballotNumber, acceptMessage.SequenceNum, acceptMessage.Message)
-		p.StateLog.SetAccepted(acceptMessage.SequenceNum)
+		p.stateLog.CreateRecordIfNotExists(ballotNumber, acceptMessage.SequenceNum, acceptMessage.Message)
+		p.stateLog.SetAccepted(acceptMessage.SequenceNum)
 	}
 	// Set leader and reset proposer contexts
 	p.phaseManager.SetLeader(p.id)
