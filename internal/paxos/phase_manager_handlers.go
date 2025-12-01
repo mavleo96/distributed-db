@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
@@ -19,7 +20,7 @@ func (pm *PhaseManager) PrepareQueueHandler(expiredTime time.Time) (bool, *pb.Ba
 	// Loop through prepare messages
 	for _, prepareMessageEntry := range pm.GetPrepareMessageLog() {
 		// If ballot number is not the same, respond false on channel
-		if compareBallotNumbers(prepareMessageEntry.PrepareMessage.B, highestBallotNumber) != 0 {
+		if utils.CompareBallotNumbers(prepareMessageEntry.PrepareMessage.B, highestBallotNumber) != 0 {
 			// Respond false on channel
 			if prepareMessageEntry.ResponseCh != nil {
 				log.Infof("[PrepareQueueHandler] Responding false on channel for ballot number %s since it is not the highest ballot number", utils.LoggingString(prepareMessageEntry.PrepareMessage.B))
@@ -39,8 +40,8 @@ func (pm *PhaseManager) PrepareQueueHandler(expiredTime time.Time) (bool, *pb.Ba
 		} else {
 			// If prepare message is valid then update state
 			log.Infof("[PrepareQueueHandler] Updating state for ballot number %s", utils.LoggingString(prepareMessageEntry.PrepareMessage.B))
-			pm.state.SetBallotNumber(prepareMessageEntry.PrepareMessage.B)
-			pm.state.SetLeader(prepareMessageEntry.PrepareMessage.B.NodeID)
+			pm.SetBallotNumber(prepareMessageEntry.PrepareMessage.B)
+			pm.SetLeader(prepareMessageEntry.PrepareMessage.B.NodeID)
 			pm.ResetTimerCtx()
 
 			// Respond true on channel
@@ -74,11 +75,11 @@ func (pm *PhaseManager) PrepareRequestHandler(prepareMessage *paxospb.PrepareMes
 		return nil, errors.New("prepare request rejected for ballot number")
 	}
 
-	log.Infof("[PrepareRequestHandler] Promised ballot number %s", utils.LoggingString(pm.state.GetBallotNumber()))
+	log.Infof("[PrepareRequestHandler] Promised ballot number %s", utils.LoggingString(pm.GetBallotNumber()))
 
 	// Return ack message with accepted log
-	acceptedLog := pm.state.StateLog.GetAcceptedLog()
-	sequenceNum := pm.state.GetLastCheckpointedSequenceNum()
+	acceptedLog := pm.StateLog.GetAcceptedLog()
+	sequenceNum := pm.StateLog.GetLastCheckpointedSequenceNum()
 	return &paxospb.AckMessage{
 		B:           prepareMessage.B,
 		SequenceNum: sequenceNum,
@@ -101,8 +102,8 @@ func (p *Proposer) InitiatePrepareHandler(ballotNumber *pb.BallotNumber) bool {
 	// Create ack message entry
 	ackMessageEntry := &paxospb.AckMessage{
 		B:           ballotNumber,
-		SequenceNum: p.state.GetLastCheckpointedSequenceNum(),
-		AcceptLog:   p.state.StateLog.GetAcceptedLog(),
+		SequenceNum: p.StateLog.GetLastCheckpointedSequenceNum(),
+		AcceptLog:   p.StateLog.GetAcceptedLog(),
 	}
 	ackMessages := make([]*paxospb.AckMessage, 0)
 	ackMessages = append(ackMessages, ackMessageEntry)
@@ -132,35 +133,35 @@ collectLoop:
 	checkpointSequenceNum, acceptMessages := aggregateAckMessages(ballotNumber, ackMessages)
 
 	// Handle checkpoint
-	if checkpointSequenceNum > p.state.GetLastCheckpointedSequenceNum() {
+	if checkpointSequenceNum > p.StateLog.GetLastCheckpointedSequenceNum() {
 		// Check if checkpoint is available
-		checkpoint := p.checkpointer.GetCheckpoint(checkpointSequenceNum)
+		checkpoint := p.executor.GetCheckpoint(checkpointSequenceNum)
 		if checkpoint == nil {
 			log.Warnf("[InitiatePrepareHandler] Checkpoint for sequence number %d is not available", checkpointSequenceNum)
-			checkpoint, err := p.checkpointer.SendGetCheckpointRequest(checkpointSequenceNum)
+			checkpoint, err := p.sendGetCheckpointRequest(checkpointSequenceNum)
 			if err != nil {
 				log.Warnf("[InitiatePrepareHandler] Failed to get checkpoint for sequence number %d: %v", checkpointSequenceNum, err)
 				return false
 			}
-			p.checkpointer.AddCheckpoint(checkpointSequenceNum, checkpoint.Snapshot)
+			p.executor.AddCheckpoint(checkpointSequenceNum, checkpoint.Snapshot)
 		}
 		signalCh := make(chan struct{}, 1)
-		checkpointInstallRequest := CheckpointInstallRequest{
+		checkpointInstallRequest := executor.CheckpointInstallRequest{
 			SequenceNum: checkpointSequenceNum,
 			SignalCh:    signalCh,
 		}
-		p.installCheckpointCh <- checkpointInstallRequest
+		p.executor.GetInstallCheckpointChannel() <- checkpointInstallRequest
 		<-signalCh
 		p.checkpointer.Purge(checkpointSequenceNum)
 	}
 
 	// Update state with new accept messages
 	for _, acceptMessage := range acceptMessages {
-		p.state.StateLog.CreateRecordIfNotExists(ballotNumber, acceptMessage.SequenceNum, acceptMessage.Message)
-		p.state.StateLog.SetAccepted(acceptMessage.SequenceNum)
+		p.StateLog.CreateRecordIfNotExists(ballotNumber, acceptMessage.SequenceNum, acceptMessage.Message)
+		p.StateLog.SetAccepted(acceptMessage.SequenceNum)
 	}
 	// Set leader and reset proposer contexts
-	p.state.SetLeader(p.id)
+	p.phaseManager.SetLeader(p.id)
 	p.phaseManager.ResetProposerCtx()
 
 	go p.RunNewViewPhase(ballotNumber, checkpointSequenceNum, acceptMessages)
@@ -171,12 +172,12 @@ collectLoop:
 // HandleBallotNumber validates and updates the ballot number when a higher ballot is received
 func (pm *PhaseManager) HandleBallotNumber(ballotNumber *pb.BallotNumber) bool {
 	// Compare ballot numbers; return true if ballot is valid and false if not
-	switch compareBallotNumbers(ballotNumber, pm.state.GetBallotNumber()) {
+	switch compare := utils.CompareBallotNumbers(ballotNumber, pm.GetBallotNumber()); compare {
 	case 1:
 		// Update state and stop timer
-		pm.state.SetBallotNumber(ballotNumber)
-		pm.state.SetLeader(ballotNumber.NodeID)
-		pm.timer.StopIfRunning()
+		pm.SetBallotNumber(ballotNumber)
+		pm.SetLeader(ballotNumber.NodeID)
+		pm.Timer.StopIfRunning()
 		pm.ResetTimerCtx()
 		// pm.ResetProposerCtx()
 		pm.CancelProposerCtx()
@@ -189,7 +190,7 @@ func (pm *PhaseManager) HandleBallotNumber(ballotNumber *pb.BallotNumber) bool {
 	case -1:
 		return false
 	default:
-		log.Panicf("Invalid ballot number (%s vs %s) comparison: %d", utils.LoggingString(pm.state.GetBallotNumber()), utils.LoggingString(ballotNumber), compareBallotNumbers(pm.state.GetBallotNumber(), ballotNumber))
+		log.Panicf("Invalid ballot number (%s vs %s) comparison: %d", utils.LoggingString(pm.GetBallotNumber()), utils.LoggingString(ballotNumber), compare)
 		return false
 	}
 }

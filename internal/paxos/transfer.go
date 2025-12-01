@@ -43,21 +43,21 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 	}
 
 	// Get current ballot number
-	currentBallotNumber := s.state.GetBallotNumber()
+	currentBallotNumber := s.phaseManager.GetBallotNumber()
 	log.Infof("[TransferRequest] Request %s to be processed with current ballot number: %s", utils.LoggingString(req), utils.LoggingString(currentBallotNumber))
 
 	// Forward request if not leader
 	if currentBallotNumber.NodeID != s.ID {
 		// Check dedup table
-		timestamp, _ := s.state.DedupTable.GetLastResult(req.Sender)
+		timestamp, _ := s.dedupTable.GetLastResult(req.Sender)
 		if timestamp != 0 && req.Timestamp <= timestamp {
 			log.Warnf("[TransferRequest] Ignored %s; Last reply timestamp %d", utils.LoggingString(req), timestamp)
 			return EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "already processed")
 		}
 
 		// If request is already accepted in current ballot number, return empty transaction response
-		sequenceNum := s.state.StateLog.GetSequenceNumber(req)
-		if s.state.StateLog.IsAccepted(sequenceNum) && proto.Equal(s.state.StateLog.GetBallotNumber(sequenceNum), currentBallotNumber) {
+		sequenceNum := s.stateLog.GetSequenceNumber(req)
+		if s.stateLog.IsAccepted(sequenceNum) && proto.Equal(s.stateLog.GetBallotNumber(sequenceNum), currentBallotNumber) {
 			log.Warnf("[TransferRequest] Request %s already accepted", utils.LoggingString(req))
 			return EmptyTransactionResponse, status.Errorf(codes.Aborted, "not leader; already accepted")
 		}
@@ -67,7 +67,7 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 
 		// Start timer if request is not already accepted
 		if sequenceNum == 0 {
-			s.phaseManager.timer.StartIfNotRunning()
+			s.phaseManager.Timer.StartIfNotRunning()
 		}
 
 		// Forward request to leader
@@ -90,7 +90,7 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 	s.logger.AddReceivedTransactionRequest(req)
 
 	// Duplicate requests with same timestamp are not ignored since the reply could have been lost
-	timestamp, result := s.state.DedupTable.GetLastResult(req.Sender)
+	timestamp, result := s.dedupTable.GetLastResult(req.Sender)
 	if timestamp != 0 && req.Timestamp == timestamp {
 		response := &bankpb.TransactionResponse{
 			// B:         currentBallotNumber,
@@ -125,7 +125,7 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 	}
 
 	// Create transaction response from dedup table
-	timestamp, result = s.state.DedupTable.GetLastResult(req.Sender)
+	timestamp, result = s.dedupTable.GetLastResult(req.Sender)
 	response := &bankpb.TransactionResponse{
 		// B:         currentBallotNumber,
 		Timestamp: timestamp,

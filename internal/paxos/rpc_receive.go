@@ -3,6 +3,7 @@ package paxos
 import (
 	"context"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
@@ -92,26 +93,26 @@ func (s *PaxosServer) NewViewRequest(req *paxospb.NewViewMessage, stream paxospb
 
 	// Handle checkpoint
 	checkpointSequenceNum := req.SequenceNum
-	if checkpointSequenceNum > s.state.GetLastCheckpointedSequenceNum() {
+	if checkpointSequenceNum > s.stateLog.GetLastCheckpointedSequenceNum() {
 		// Check if checkpoint is available
-		checkpoint := s.executor.checkpointer.GetCheckpoint(checkpointSequenceNum)
+		checkpoint := s.executor.GetCheckpoint(checkpointSequenceNum)
 		if checkpoint == nil {
 			log.Warnf("[InitiatePrepareHandler] Checkpoint for sequence number %d is not available", checkpointSequenceNum)
-			checkpoint, err := s.executor.checkpointer.SendGetCheckpointRequest(checkpointSequenceNum)
+			checkpoint, err := s.SendGetCheckpointRequest(checkpointSequenceNum)
 			if err != nil {
 				log.Warnf("[InitiatePrepareHandler] Failed to get checkpoint for sequence number %d: %v", checkpointSequenceNum, err)
 				return status.Error(codes.Aborted, err.Error())
 			}
-			s.executor.checkpointer.AddCheckpoint(checkpointSequenceNum, checkpoint.Snapshot)
+			s.executor.AddCheckpoint(checkpointSequenceNum, checkpoint.Snapshot)
 		}
 		signalCh := make(chan struct{}, 1)
-		checkpointInstallRequest := CheckpointInstallRequest{
+		checkpointInstallRequest := executor.CheckpointInstallRequest{
 			SequenceNum: checkpointSequenceNum,
 			SignalCh:    signalCh,
 		}
 		s.executor.GetInstallCheckpointChannel() <- checkpointInstallRequest
 		<-signalCh
-		s.executor.checkpointer.Purge(checkpointSequenceNum)
+		s.checkpointer.Purge(checkpointSequenceNum)
 	}
 
 	// Handle accept messages
@@ -144,7 +145,7 @@ func (s *PaxosServer) CheckpointRequest(ctx context.Context, req *paxospb.Checkp
 	s.logger.AddReceivedCheckpointMessage(req)
 
 	// Add checkpoint message to checkpoint log
-	s.executor.checkpointer.BackupCheckpointMessageHandler(req)
+	s.checkpointer.BackupCheckpointMessageHandler(req)
 
 	return &emptypb.Empty{}, nil
 }
@@ -157,20 +158,20 @@ func (s *PaxosServer) ForwardRequest(ctx context.Context, req *bankpb.Transactio
 	}
 
 	// Ignore if not leader
-	if !s.state.IsLeader() {
+	if !s.phaseManager.IsLeader() {
 		log.Warnf("[ForwardRequest] Node %s is not leader", s.ID)
 		return nil, status.Errorf(codes.Unavailable, "not leader")
 	}
 
 	// Ignore if timestamp is already processed
-	timestamp, _ := s.state.DedupTable.GetLastResult(req.Sender)
+	timestamp, _ := s.dedupTable.GetLastResult(req.Sender)
 	if timestamp != 0 && req.Timestamp <= timestamp {
 		log.Infof("[ForwardRequest] Ignored %s since timestamp is already processed", utils.LoggingString(req))
 		return &emptypb.Empty{}, nil
 	}
 
 	// Handle transaction request if not already handled
-	if sequenceNum := s.state.StateLog.GetSequenceNumber(req); sequenceNum == 0 {
+	if sequenceNum := s.stateLog.GetSequenceNumber(req); sequenceNum == 0 {
 		s.proposer.HandleTransactionRequest(req)
 	}
 
@@ -186,7 +187,7 @@ func (s *PaxosServer) CatchupRequest(ctx context.Context, req *paxospb.CatchupRe
 	}
 
 	// Only leader will respond to catchup request
-	if !s.state.IsLeader() {
+	if !s.phaseManager.IsLeader() {
 		log.Warnf("[CatchupRequest] Node %s is not leader", s.ID)
 		return nil, status.Errorf(codes.Unavailable, "not leader")
 	}
@@ -194,36 +195,40 @@ func (s *PaxosServer) CatchupRequest(ctx context.Context, req *paxospb.CatchupRe
 	// Logger: Add received catchup request message
 	s.logger.AddReceivedCatchupRequestMessage(req)
 
-	currentBallotNumber := s.state.GetBallotNumber()
+	currentBallotNumber := s.phaseManager.GetBallotNumber()
 
 	// Get sequence numbers and checkpoint
 	log.Infof("[CatchupRequest] Received catch up request from %s for seq > %d", req.NodeID, req.SequenceNum)
-	maxSequenceNum := s.state.MaxSequenceNum()
+	maxSequenceNum := s.stateLog.MaxSequenceNum()
 	minSequenceNum := req.SequenceNum
-	var checkpoint *paxospb.Checkpoint
-	if minSequenceNum < s.state.GetLastCheckpointedSequenceNum() {
-		minSequenceNum = s.state.GetLastCheckpointedSequenceNum()
-		checkpoint = s.executor.checkpointer.GetCheckpoint(minSequenceNum)
+	var paxosCheckpoint *paxospb.Checkpoint
+	if minSequenceNum < s.stateLog.GetLastCheckpointedSequenceNum() {
+		minSequenceNum = s.stateLog.GetLastCheckpointedSequenceNum()
+		checkpoint := s.executor.GetCheckpoint(minSequenceNum)
+		paxosCheckpoint = &paxospb.Checkpoint{
+			SequenceNum: checkpoint.SequenceNum,
+			Digest:      checkpoint.Digest,
+			Snapshot:    checkpoint.Snapshot,
+		}
 	}
 
 	// Aggregate committed records
 	catchupLog := []*paxospb.CommitMessage{}
 	for sequenceNum := minSequenceNum + 1; sequenceNum <= maxSequenceNum; sequenceNum++ {
-		if !s.state.StateLog.IsCommitted(sequenceNum) {
+		if !s.stateLog.IsCommitted(sequenceNum) {
 			continue
 		}
 		commitMessage := &paxospb.CommitMessage{
-			// B:           s.state.StateLog.GetBallotNumber(sequenceNum),
 			B:           currentBallotNumber,
 			SequenceNum: sequenceNum,
-			Message:     s.state.StateLog.GetRequest(sequenceNum),
+			Message:     s.stateLog.GetRequest(sequenceNum),
 		}
 		catchupLog = append(catchupLog, commitMessage)
 	}
 
 	catchupMessage := &paxospb.CatchupMessage{
 		B:          currentBallotNumber,
-		Checkpoint: checkpoint,
+		Checkpoint: paxosCheckpoint,
 		CommitLog:  catchupLog,
 	}
 
@@ -245,14 +250,20 @@ func (s *PaxosServer) GetCheckpoint(ctx context.Context, req *paxospb.GetCheckpo
 	s.logger.AddReceivedGetCheckpointMessage(req)
 
 	// Check if checkpoint is available
-	checkpoint := s.executor.checkpointer.GetCheckpoint(req.SequenceNum)
+	checkpoint := s.executor.GetCheckpoint(req.SequenceNum)
 	if checkpoint == nil {
 		log.Warnf("[GetCheckpoint] Checkpoint for sequence number %d is not available", req.SequenceNum)
 		return nil, status.Errorf(codes.NotFound, "checkpoint not available")
 	}
 
-	// Logger: Add sent checkpoint message
-	s.logger.AddSentCheckpoint(checkpoint)
+	paxosCheckpoint := &paxospb.Checkpoint{
+		SequenceNum: checkpoint.SequenceNum,
+		Digest:      checkpoint.Digest,
+		Snapshot:    checkpoint.Snapshot,
+	}
 
-	return checkpoint, nil
+	// Logger: Add sent checkpoint message
+	s.logger.AddSentCheckpoint(paxosCheckpoint)
+
+	return paxosCheckpoint, nil
 }

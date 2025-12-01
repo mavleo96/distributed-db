@@ -5,19 +5,25 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	"github.com/mavleo96/2pc-mavleo96/internal/timer"
+	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
 // PhaseManager is the manager for the phases of the paxos algorithm
 type PhaseManager struct {
-	mutex sync.Mutex
+	mutex sync.RWMutex
 	id    string
 
+	// Leader state
+	b      *pb.BallotNumber
+	leader string
+
 	// Components
-	timer *timer.SimpleTimer
-	state *ServerState
+	Timer    *timer.SimpleTimer
+	StateLog *statelog.StateLog
 
 	// Timer context
 	// Note: this context is owned by phase manager and not the timer
@@ -31,7 +37,7 @@ type PhaseManager struct {
 	proposerCtx    context.Context
 	proposerCancel context.CancelFunc
 
-	// Prepare message log
+	// Prepare message log and channels
 	prepareMessageLog    []*PrepareMessageEntry
 	sendPrepareMessageCh chan *PrepareMessageEntry
 	initiateElectionCh   chan InitiateElectionRequest
@@ -101,6 +107,41 @@ func (pm *PhaseManager) ResetProposerCtx() {
 	pm.proposerCtx, pm.proposerCancel = context.WithCancel(context.Background())
 }
 
+// SetLeader sets the leader of the paxos server
+func (pm *PhaseManager) SetLeader(leader string) {
+	pm.mutex.Lock()
+	defer pm.mutex.Unlock()
+	pm.leader = leader
+}
+
+// ResetLeader resets the leader of the paxos server
+func (pm *PhaseManager) ResetLeader() {
+	pm.mutex.Lock()
+	defer pm.mutex.Unlock()
+	pm.leader = ""
+}
+
+// IsLeader checks if the server is the leader
+func (pm *PhaseManager) IsLeader() bool {
+	pm.mutex.RLock()
+	defer pm.mutex.RUnlock()
+	return pm.leader == pm.id
+}
+
+// GetBallotNumber returns the current ballot number
+func (pm *PhaseManager) GetBallotNumber() *pb.BallotNumber {
+	pm.mutex.RLock()
+	defer pm.mutex.RUnlock()
+	return pm.b
+}
+
+// SetBallotNumber sets the current ballot number
+func (pm *PhaseManager) SetBallotNumber(b *pb.BallotNumber) {
+	pm.mutex.Lock()
+	defer pm.mutex.Unlock()
+	pm.b = b
+}
+
 // AddPrepareMessageToLog adds a prepare message to the log
 func (pm *PhaseManager) AddPrepareMessageToLog(prepareMessageEntry *PrepareMessageEntry) {
 	pm.mutex.Lock()
@@ -119,11 +160,11 @@ func (pm *PhaseManager) GetPrepareMessageLog() []*PrepareMessageEntry {
 func (pm *PhaseManager) GetHighestValidPrepareMessageInLog(expiryTime time.Time) (*pb.BallotNumber, bool) {
 	pm.mutex.Lock()
 	defer pm.mutex.Unlock()
-	highestBallotNumber := pm.state.GetBallotNumber()
+	highestBallotNumber := pm.b
 	valid := false
 	for _, prepareMessageEntry := range pm.prepareMessageLog {
 		// Check if ballot number is higher than the highest ballot number in the log
-		if compareBallotNumbers(prepareMessageEntry.PrepareMessage.B, highestBallotNumber) == 1 {
+		if utils.CompareBallotNumbers(prepareMessageEntry.PrepareMessage.B, highestBallotNumber) == 1 {
 			highestBallotNumber = prepareMessageEntry.PrepareMessage.B
 			valid = true
 			// Check if prepare message is expired
@@ -139,6 +180,8 @@ func (pm *PhaseManager) GetHighestValidPrepareMessageInLog(expiryTime time.Time)
 func (pm *PhaseManager) Reset() {
 	pm.mutex.Lock()
 	defer pm.mutex.Unlock()
+	pm.b = &pb.BallotNumber{N: 0, NodeID: "n0"}
+	pm.leader = ""
 	pm.prepareMessageLog = make([]*PrepareMessageEntry, 0)
 	// // Drain channel
 	// for len(pm.sendPrepareMessageCh) > 0 {
@@ -152,17 +195,18 @@ func (pm *PhaseManager) Reset() {
 }
 
 // CreatePhaseManager creates a new phase manager instance
-func CreatePhaseManager(id string, state *ServerState, timer *timer.SimpleTimer) *PhaseManager {
-	// The phase manager is created in expired state
-	// and the phase change complete channel is used to signal that the phase change is complete
+func CreatePhaseManager(id string, timer *timer.SimpleTimer, stateLog *statelog.StateLog) *PhaseManager {
+	// The phase manager is created in expired state; the node that receives first transaction initiates the election
 	pm := &PhaseManager{
-		mutex:                sync.Mutex{},
+		mutex:                sync.RWMutex{},
 		id:                   id,
+		b:                    &pb.BallotNumber{N: 0, NodeID: "n0"},
+		leader:               "",
+		Timer:                timer,
+		StateLog:             stateLog,
 		prepareMessageLog:    make([]*PrepareMessageEntry, 0),
 		sendPrepareMessageCh: make(chan *PrepareMessageEntry, 10),
 		initiateElectionCh:   make(chan InitiateElectionRequest, 10),
-		state:                state,
-		timer:                timer,
 	}
 	pm.ResetTimerCtx()
 	pm.ResetProposerCtx()

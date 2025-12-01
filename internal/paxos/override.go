@@ -22,7 +22,7 @@ func (s *PaxosServer) ReconfigureNode(ctx context.Context, status *wrapperspb.Bo
 		s.config.Alive = true
 	} else {
 		s.config.Alive = false
-		s.phaseManager.timer.StopIfRunning()
+		s.phaseManager.Timer.StopIfRunning()
 	}
 	log.Warnf("Node %s status changed to %v", s.ID, s.config.Alive)
 	return &emptypb.Empty{}, nil
@@ -30,12 +30,12 @@ func (s *PaxosServer) ReconfigureNode(ctx context.Context, status *wrapperspb.Bo
 
 // KillLeader kills the leader of the cluster
 func (s *PaxosServer) KillLeader(ctx context.Context, in *emptypb.Empty) (*emptypb.Empty, error) {
-	if !s.state.IsLeader() {
+	if !s.phaseManager.IsLeader() {
 		return &emptypb.Empty{}, nil
 	}
 	s.config.Alive = false
 	s.phaseManager.CancelProposerCtx()
-	s.phaseManager.timer.StopIfRunning()
+	s.phaseManager.Timer.StopIfRunning()
 	log.Warnf("Node %s status changed to %v", s.ID, s.config.Alive)
 	return &emptypb.Empty{}, nil
 }
@@ -43,13 +43,13 @@ func (s *PaxosServer) KillLeader(ctx context.Context, in *emptypb.Empty) (*empty
 // ResetNode resets the server state and database
 func (s *PaxosServer) ResetNode(ctx context.Context, req *paxospb.ResetRequest) (*emptypb.Empty, error) {
 	// Reset server state
-	s.state.Reset()
+	s.stateLog.Reset()
+	s.dedupTable.Reset()
 	s.acceptor.Reset()
 	s.proposer.Reset()
 	s.phaseManager.Reset()
-	s.executor.Reset()
-	s.executor.db.ResetDB(req.InitBalance)
-	s.executor.checkpointer.Reset()
+	s.executor.Reset(req.InitBalance)
+	s.checkpointer.Reset()
 	s.logger.Reset()
 
 	return &emptypb.Empty{}, nil

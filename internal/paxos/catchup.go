@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
@@ -14,7 +15,7 @@ import (
 
 // InitiateCatchupHandler is the handler for the catch up
 func (s *PaxosServer) InitiateCatchupHandler() {
-	maxSequenceNum := s.state.GetLastExecutedSequenceNum()
+	maxSequenceNum := s.executor.GetLastExecutedSequenceNum()
 	catchupMessage, err := s.SendCatchUpRequest(maxSequenceNum)
 	log.Infof("[InitiateCatchupHandler] Got catch up message from leader: %s", catchupMessage.String())
 	if err != nil {
@@ -31,16 +32,16 @@ func (s *PaxosServer) InitiateCatchupHandler() {
 	checkpoint := catchupMessage.Checkpoint
 	if checkpoint != nil {
 		log.Infof("[InitiateCatchupHandler] Installing checkpoint for sequence number %d, %s", checkpoint.SequenceNum, checkpoint.String())
-		s.executor.checkpointer.AddCheckpoint(checkpoint.SequenceNum, checkpoint.Snapshot)
+		s.executor.AddCheckpoint(checkpoint.SequenceNum, checkpoint.Snapshot)
 
 		signalCh := make(chan struct{}, 1)
-		checkpointInstallRequest := CheckpointInstallRequest{
+		checkpointInstallRequest := executor.CheckpointInstallRequest{
 			SequenceNum: checkpoint.SequenceNum,
 			SignalCh:    signalCh,
 		}
 		s.executor.GetInstallCheckpointChannel() <- checkpointInstallRequest
 		<-signalCh
-		s.executor.checkpointer.Purge(checkpoint.SequenceNum)
+		s.checkpointer.Purge(checkpoint.SequenceNum)
 	}
 
 	// Handle commit log
@@ -88,4 +89,43 @@ func (s *PaxosServer) SendCatchUpRequest(sequenceNum int64) (*paxospb.CatchupMes
 	s.logger.AddReceivedCatchupMessage(catchupMessage)
 
 	return catchupMessage, nil
+}
+
+// SendGetCheckpointRequest multicasts a request to get missing checkpoints
+func (s *PaxosServer) SendGetCheckpointRequest(sequenceNum int64) (*paxospb.Checkpoint, error) {
+	getCheckpointRequest := &paxospb.GetCheckpointMessage{SequenceNum: sequenceNum, NodeID: s.ID}
+
+	// Logger: Add sent get checkpoint request message
+	s.logger.AddSentGetCheckpointMessage(getCheckpointRequest)
+
+	// Multicast get checkpoint request to all peers
+	responseChan := make(chan *paxospb.Checkpoint, len(s.peers))
+	wg := sync.WaitGroup{}
+	for _, peer := range s.peers {
+		wg.Add(1)
+		go func(peer *models.Node) {
+			defer wg.Done()
+			checkpoint, err := peer.PaxosClient.GetCheckpoint(context.Background(), getCheckpointRequest)
+			if err != nil || checkpoint == nil {
+				return
+			}
+			responseChan <- checkpoint
+		}(peer)
+	}
+	go func() {
+		wg.Wait()
+		close(responseChan)
+	}()
+
+	// Wait for response and return the checkpoint
+	checkpoint, ok := <-responseChan
+	if !ok {
+		log.Warnf("[SendGetCheckpointRequest] Failed to get checkpoint")
+		return nil, status.Errorf(codes.Unavailable, "failed to get checkpoint from leader")
+	}
+
+	// Logger: Add received get checkpoint message
+	s.logger.AddReceivedCheckpoint(checkpoint)
+
+	return checkpoint, nil
 }

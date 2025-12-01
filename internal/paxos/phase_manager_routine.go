@@ -53,7 +53,7 @@ prepareLoop:
 			}
 
 		// Receive Timer Expired
-		case expiredTime := <-pm.timer.TimeoutCh:
+		case expiredTime := <-pm.Timer.TimeoutCh:
 			log.Infof("[PhaseTimeoutRoutine] Timer expired at %d", expiredTime.UnixMilli())
 			pm.CancelTimerCtx()
 			pm.CancelProposerCtx()
@@ -67,28 +67,27 @@ prepareLoop:
 // leaderElectionHandler is the handler for the leader election; return bool1: promised someone; bool2: elected new leader
 func (pm *PhaseManager) leaderElectionHandler(expiredTime time.Time) (bool, bool) {
 	// Get current ballot number
-	currentballotnumber := pm.state.GetBallotNumber()
+	currentballotnumber := pm.GetBallotNumber()
 	log.Infof("[PhaseTimeoutRoutine] Current ballot number: %s has expired at %d", utils.LoggingString(currentballotnumber), expiredTime.UnixMilli())
 
 	// Reset leader
-	pm.state.ResetLeader()
+	pm.ResetLeader()
 	log.Infof("[PhaseTimeoutRoutine] Reset leader of ballot number: %s", utils.LoggingString(currentballotnumber))
 
 	// Handle the prepare message log
 	promised, highestBallotNumber, _ := pm.PrepareQueueHandler(expiredTime)
 	if promised {
 		log.Infof("[PhaseTimeoutRoutine] Promised ballot number %s; continuing prepare loop", utils.LoggingString(highestBallotNumber))
-		// continue prepareLoop
 		return true, false
 	}
 
 	log.Infof("[PhaseTimeoutRoutine] Not promised; initiating prepare handler")
 
 	// If not promised, initiate prepare handler
-	newBallotNumber := &pb.BallotNumber{N: highestBallotNumber.N + 1, NodeID: pm.state.id}
+	newBallotNumber := &pb.BallotNumber{N: highestBallotNumber.N + 1, NodeID: pm.id}
 
 	// Update state
-	pm.state.SetBallotNumber(newBallotNumber)
+	pm.SetBallotNumber(newBallotNumber)
 	pm.ResetTimerCtx()
 
 	elected := pm.initiatePrepareHandler(newBallotNumber)

@@ -12,17 +12,17 @@ const (
 	K                = 10 // check point interval
 )
 
-// ServerConfig is the configuration for the server
-type ServerConfig struct {
+// PaxosConfig is the configuration for the server
+type PaxosConfig struct {
 	mutex sync.RWMutex
 	Alive bool
 	F     int64
 	K     int64
 }
 
-// CreateServerConfig creates a new server config
-func CreateServerConfig(n int64, k int64) *ServerConfig {
-	return &ServerConfig{
+// CreatePaxosConfig creates a new paxos config
+func CreatePaxosConfig(n int64, k int64) *PaxosConfig {
+	return &PaxosConfig{
 		mutex: sync.RWMutex{},
 		Alive: true,
 		F:     (n - 1) / 2,

@@ -165,7 +165,7 @@ func (s *PaxosServer) PrintDB(ctx context.Context, req *wrapperspb.Int64Value) (
 	log.Infof("Print database command received")
 
 	fmt.Println("DATABASE FOR TEST SET:", req.Value)
-	dbState, err := s.executor.db.GetDBState()
+	dbState, err := s.executor.GetDBState()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -189,16 +189,16 @@ func (s *PaxosServer) PrintStatus(ctx context.Context, req *paxospb.StatusReques
 
 	printRange := []int64{req.SequenceNum}
 	if req.SequenceNum == 0 {
-		log.Infof("[PrintStatus] Printing all sequence numbers in range (%d, %d)", s.state.GetLastCheckpointedSequenceNum()+1, s.state.MaxSequenceNum()+1)
-		printRange = utils.Range(s.state.GetLastCheckpointedSequenceNum()+1, s.state.MaxSequenceNum()+1)
+		log.Infof("[PrintStatus] Printing all sequence numbers in range (%d, %d)", s.stateLog.GetLastCheckpointedSequenceNum()+1, s.stateLog.MaxSequenceNum()+1)
+		printRange = utils.Range(s.stateLog.GetLastCheckpointedSequenceNum()+1, s.stateLog.MaxSequenceNum()+1)
 	}
 
 	for _, i := range printRange {
-		if !s.state.StateLog.Exists(i) {
-			fmt.Println(s.state.StateLog.GetLogString(i), "nil")
+		if !s.stateLog.Exists(i) {
+			fmt.Println(s.stateLog.GetLogString(i), "nil")
 			continue
 		}
-		fmt.Println(s.state.StateLog.GetLogString(i))
+		fmt.Println(s.stateLog.GetLogString(i))
 	}
 	fmt.Println("")
 

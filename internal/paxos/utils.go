@@ -1,9 +1,9 @@
 package paxos
 
 import (
-	"cmp"
-
+	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -13,22 +13,13 @@ import (
 var EmptyTransactionResponse = &bankpb.TransactionResponse{}
 
 // NoOperation is the request returned when no operation is needed
-var NoOperation = &bankpb.TransactionRequest{}
-
-// BallotNumber Utilities
-
-// compareBallotNumbers compares two ballot numbers
-func compareBallotNumbers(x *paxospb.BallotNumber, y *paxospb.BallotNumber) int {
-	if x.N == y.N {
-		return cmp.Compare(x.NodeID, y.NodeID)
-	}
-	return cmp.Compare(x.N, y.N)
-}
+var NullTransaction = &bankpb.Transaction{Type: "null"}
+var NoOperationRequest = &bankpb.TransactionRequest{Transaction: NullTransaction}
 
 // Message Utilities
 
 // aggregateAckMessages aggregates the accepted messages from all ack messages
-func aggregateAckMessages(newBallotNumber *paxospb.BallotNumber, ackMessages []*paxospb.AckMessage) (int64, []*paxospb.AcceptMessage) {
+func aggregateAckMessages(newBallotNumber *pb.BallotNumber, ackMessages []*paxospb.AckMessage) (int64, []*paxospb.AcceptMessage) {
 	// Get highest checkpointed sequence number in ack messages
 	highestCheckpointedSequenceNum := int64(0)
 	for _, ackMessage := range ackMessages {
@@ -49,7 +40,7 @@ func aggregateAckMessages(newBallotNumber *paxospb.BallotNumber, ackMessages []*
 			if sequenceNum > maxSequenceNum {
 				maxSequenceNum = sequenceNum
 			}
-			if msg, exists := acceptedMessagesMap[sequenceNum]; !exists || compareBallotNumbers(acceptedMessage.B, msg.B) == 1 {
+			if msg, exists := acceptedMessagesMap[sequenceNum]; !exists || utils.CompareBallotNumbers(acceptedMessage.B, msg.B) == 1 {
 				acceptedMessagesMap[sequenceNum] = acceptedMessage
 			}
 		}
@@ -69,7 +60,7 @@ func aggregateAckMessages(newBallotNumber *paxospb.BallotNumber, ackMessages []*
 			sortedAcceptMessages[idx] = &paxospb.AcceptMessage{
 				B:           newBallotNumber,
 				SequenceNum: sequenceNum,
-				Message:     NoOperation,
+				Message:     NoOperationRequest,
 			}
 		}
 	}

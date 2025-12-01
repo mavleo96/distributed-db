@@ -3,6 +3,7 @@ package paxos
 import (
 	"errors"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
@@ -13,14 +14,14 @@ import (
 // HandleTransactionRequest handles the transaction request and returns the sequence number
 func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) error {
 	// Get current ballot number
-	currentBallotNumber := p.state.GetBallotNumber()
+	currentBallotNumber := p.phaseManager.GetBallotNumber()
 
 	// Assign a sequence number and create a record if it doesn't exist
-	sequenceNum, _ := p.state.AssignSequenceNumberAndCreateRecord(currentBallotNumber, req)
+	sequenceNum, _ := p.StateLog.AssignSequenceNumberAndCreateRecord(currentBallotNumber, req)
 	log.Infof("[Proposer] Assigned sequence number %d for request %s", sequenceNum, utils.LoggingString(req))
 
-	if p.state.StateLog.GetPendingCount() > 0 {
-		p.phaseManager.timer.StartIfNotRunning()
+	if p.StateLog.GetPendingCount() > 0 {
+		p.phaseManager.Timer.StartIfNotRunning()
 	}
 
 	// Note: We are accepting the request even if the timer is expired; but this maybe handled in transfer.go where this function is called
@@ -31,10 +32,10 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	}
 
 	// Run accept phase and set accepted flag
-	if !p.state.StateLog.IsCommitted(sequenceNum) {
+	if !p.StateLog.IsCommitted(sequenceNum) {
 		acceptedCh := make(chan error, 1)
 		go func() {
-			accepted, err := p.RunAcceptPhase(sequenceNum, currentBallotNumber, p.state.StateLog.GetRequest(sequenceNum))
+			accepted, err := p.RunAcceptPhase(sequenceNum, currentBallotNumber, p.StateLog.GetRequest(sequenceNum))
 			if err != nil {
 				acceptedCh <- err
 			}
@@ -57,13 +58,13 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	}
 
 	// Run commit phase and set committed flag
-	err := p.RunCommitPhase(sequenceNum, currentBallotNumber, p.state.StateLog.GetRequest(sequenceNum))
+	err := p.RunCommitPhase(sequenceNum, currentBallotNumber, p.StateLog.GetRequest(sequenceNum))
 
 	// Send checkpoint message if sequence number is a multiple of k and purge
 	if err == nil && sequenceNum%p.config.K == 0 {
 		// Check if checkpoint is available
-		if p.checkpointer.GetCheckpoint(sequenceNum) != nil {
-			digest := p.checkpointer.GetCheckpoint(sequenceNum).Digest
+		if p.executor.GetCheckpoint(sequenceNum) != nil {
+			digest := p.executor.GetCheckpoint(sequenceNum).Digest
 			p.SendCheckpointMessage(sequenceNum, digest)
 			p.checkpointer.Purge(sequenceNum)
 		}
@@ -75,7 +76,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 // RunAcceptPhase sends an accept request to all peers and returns the response from each peer
 func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *pb.BallotNumber, req *bankpb.TransactionRequest) (bool, error) {
 	// Set accepted flag and create accept message
-	p.state.StateLog.SetAccepted(sequenceNum)
+	p.StateLog.SetAccepted(sequenceNum)
 	acceptMessage := &paxospb.AcceptMessage{
 		B:           ballotNumber,
 		SequenceNum: sequenceNum,
@@ -104,7 +105,7 @@ func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *pb.BallotNumb
 // RunCommitPhase commits the transaction request
 func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *pb.BallotNumber, req *bankpb.TransactionRequest) error {
 	// Set committed flag and create commit message
-	p.state.StateLog.SetCommitted(sequenceNum)
+	p.StateLog.SetCommitted(sequenceNum)
 	commitMessage := &paxospb.CommitMessage{
 		B:           ballotNumber,
 		SequenceNum: sequenceNum,
@@ -115,19 +116,19 @@ func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *pb.BallotNumb
 	go p.BroadcastCommitMessage(commitMessage)
 
 	// If not executed, trigger execution
-	if !p.state.StateLog.IsExecuted(sequenceNum) {
+	if !p.StateLog.IsExecuted(sequenceNum) {
 		resultCh := make(chan int64, 1)
-		p.executionTriggerCh <- ExecuteRequest{
+		p.executor.GetExecutionTriggerChannel() <- executor.ExecuteRequest{
 			SequenceNum: sequenceNum,
 			ResultCh:    resultCh,
 		}
 		<-resultCh
 
 		// Check if pending count is 0
-		if p.state.StateLog.GetPendingCount() > 0 {
-			p.phaseManager.timer.Reset()
+		if p.StateLog.GetPendingCount() > 0 {
+			p.phaseManager.Timer.Reset()
 		} else {
-			p.phaseManager.timer.StopIfRunning()
+			p.phaseManager.Timer.StopIfRunning()
 		}
 	}
 

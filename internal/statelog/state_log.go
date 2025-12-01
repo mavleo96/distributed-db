@@ -1,4 +1,4 @@
-package paxos
+package statelog
 
 import (
 	"fmt"
@@ -13,19 +13,10 @@ import (
 
 // StateLog is a struct that contains the state of the paxos system
 type StateLog struct {
-	mutex sync.RWMutex
-	id    string
-	log   map[int64]*LogRecord // seq -> record
-}
-
-// LogRecord is a struct that contains the log record for a transaction
-type LogRecord struct {
-	b           *pb.BallotNumber
-	sequenceNum int64
-	request     *bankpb.TransactionRequest
-	accepted    bool
-	committed   bool
-	executed    bool
+	mutex                       sync.RWMutex
+	lastCheckpointedSequenceNum int64
+	id                          string
+	log                         map[int64]*logRecord // seq -> record
 }
 
 // GetSequenceNumber returns the sequence number for a given request
@@ -49,7 +40,7 @@ func (s *StateLog) CreateRecordIfNotExists(ballotNumber *pb.BallotNumber, sequen
 		return true
 	}
 	// if ballotNumberIsHigher(s.log[sequenceNum].b, ballotNumber) {
-	if compareBallotNumbers(ballotNumber, s.log[sequenceNum].b) == 1 {
+	if utils.CompareBallotNumbers(ballotNumber, s.log[sequenceNum].b) == 1 {
 		s.log[sequenceNum].b = ballotNumber
 		s.log[sequenceNum].request = request
 		return true
@@ -72,15 +63,15 @@ func (s *StateLog) Delete(sequenceNum int64) {
 	delete(s.log, sequenceNum)
 }
 
-// // TODO: improve design later
-// func (s *StateLog) maxSequenceNum() int64 {
-// 	s.mutex.RLock()
-// 	defer s.mutex.RUnlock()
-// 	if utils.Max(utils.Keys(s.log)) == 0 {
-// 		return 0
-// 	}
-// 	return utils.Max(utils.Keys(s.log))
-// }
+// MaxSequenceNum returns the maximum sequence number in the log
+func (s *StateLog) MaxSequenceNum() int64 {
+	s.mutex.RLock()
+	defer s.mutex.RUnlock()
+	if utils.Max(utils.Keys(s.log)) == 0 {
+		return s.lastCheckpointedSequenceNum
+	}
+	return utils.Max(utils.Keys(s.log))
+}
 
 // GetBallotNumber returns the ballot number for a given sequence number
 func (s *StateLog) GetBallotNumber(sequenceNum int64) *pb.BallotNumber {
@@ -195,6 +186,52 @@ func (s *StateLog) GetPendingCount() int64 {
 	return pendingCount
 }
 
+// GetLastCheckpointedSequenceNum returns the last checkpointed sequence number
+func (s *StateLog) GetLastCheckpointedSequenceNum() int64 {
+	s.mutex.RLock()
+	defer s.mutex.RUnlock()
+	return s.lastCheckpointedSequenceNum
+}
+
+// UpdateLastCheckpointedSequenceNum updates the last checkpointed sequence number if higher
+func (s *StateLog) UpdateLastCheckpointedSequenceNum(sequenceNum int64) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if sequenceNum > s.lastCheckpointedSequenceNum {
+		s.lastCheckpointedSequenceNum = sequenceNum
+	}
+}
+
+// AssignSequenceNumberAndCreateRecord assigns a sequence number to a log record for a given digest and creates a new log record if not found
+func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *pb.BallotNumber, request *bankpb.TransactionRequest) (int64, bool) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	// Check if request is already in log record
+	for sequenceNum := range s.log {
+		record, exists := s.log[sequenceNum]
+		if !exists {
+			continue
+		}
+		if record != nil && proto.Equal(record.request, request) {
+			if utils.CompareBallotNumbers(ballotNumber, record.b) == 1 {
+				record.b = ballotNumber
+				return record.sequenceNum, true
+			}
+			return record.sequenceNum, false
+		}
+	}
+
+	// If request is not in log record, assign new sequence number
+	sequenceNum := s.lastCheckpointedSequenceNum + 1
+	if utils.Max(utils.Keys(s.log)) != 0 {
+		sequenceNum = utils.Max(utils.Keys(s.log)) + 1
+	}
+	s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request)
+
+	return sequenceNum, true
+}
+
 // GetAcceptedLog returns the accepted log
 func (s *StateLog) GetAcceptedLog() []*paxospb.AcceptedMessage {
 	s.mutex.RLock()
@@ -238,24 +275,7 @@ func (s *StateLog) GetLogString(sequenceNum int64) string {
 func (s *StateLog) Reset() {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	s.log = make(map[int64]*LogRecord, 100)
-}
-
-// statusString returns the status string for a given log record
-func statusString(record *LogRecord) string {
-	if record == nil {
-		return "X"
-	}
-	if record.executed {
-		return "E"
-	}
-	if record.committed {
-		return "C"
-	}
-	if record.accepted {
-		return "A"
-	}
-	return "X"
+	s.log = make(map[int64]*logRecord, 100)
 }
 
 // CreateStateLog creates a new state log
@@ -263,59 +283,6 @@ func CreateStateLog(id string) *StateLog {
 	return &StateLog{
 		id:    id,
 		mutex: sync.RWMutex{},
-		log:   make(map[int64]*LogRecord, 100),
-	}
-}
-
-// CreateLogRecord creates a new log record
-func createLogRecord(ballotNumber *pb.BallotNumber, sequenceNumber int64, request *bankpb.TransactionRequest) *LogRecord {
-	return &LogRecord{
-		b:           ballotNumber,
-		sequenceNum: sequenceNumber,
-		request:     request,
-		accepted:    false,
-		committed:   false,
-		executed:    false,
-	}
-}
-
-// ---------------------------------------------------------- //
-
-// DedupTable represents a table of sender to timestamp and result with a mutex
-type DedupTable struct {
-	mutex        sync.RWMutex
-	timestampMap map[int64]int64
-	resultMap    map[int64]int64
-}
-
-// GetLastResult returns the last result for a sender
-func (d *DedupTable) GetLastResult(sender int64) (int64, int64) {
-	d.mutex.RLock()
-	defer d.mutex.RUnlock()
-	return d.timestampMap[sender], d.resultMap[sender]
-}
-
-// UpdateLastResult updates the last result for a sender
-func (d *DedupTable) UpdateLastResult(sender int64, timestamp int64, result int64) {
-	d.mutex.Lock()
-	defer d.mutex.Unlock()
-	d.timestampMap[sender] = timestamp
-	d.resultMap[sender] = result
-}
-
-// Reset resets the dedup table
-func (d *DedupTable) Reset() {
-	d.mutex.Lock()
-	defer d.mutex.Unlock()
-	d.timestampMap = make(map[int64]int64, 10)
-	d.resultMap = make(map[int64]int64, 10)
-}
-
-// CreateDedupTable creates a new dedup table
-func CreateDedupTable() *DedupTable {
-	return &DedupTable{
-		mutex:        sync.RWMutex{},
-		timestampMap: make(map[int64]int64, 10),
-		resultMap:    make(map[int64]int64, 10),
+		log:   make(map[int64]*logRecord, 100),
 	}
 }

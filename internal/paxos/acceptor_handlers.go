@@ -3,6 +3,7 @@ package paxos
 import (
 	"errors"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
@@ -14,25 +15,25 @@ func (a *Acceptor) AcceptRequestHandler(acceptMessage *paxospb.AcceptMessage) (*
 
 	// Check and update phase
 	if !a.phaseManager.HandleBallotNumber(acceptMessage.B) {
-		log.Warnf("[Acceptor] Ballot number %s is lower than promised ballot number %s", utils.LoggingString(acceptMessage.B), utils.LoggingString(a.state.GetBallotNumber()))
+		log.Warnf("[Acceptor] Ballot number %s is lower than promised ballot number %s", utils.LoggingString(acceptMessage.B), utils.LoggingString(a.phaseManager.GetBallotNumber()))
 		return nil, errors.New("ballot number is lower than promised ballot number")
 	}
 
 	// Ignore if below checkpointed sequence number
-	if acceptMessage.SequenceNum <= a.state.GetLastCheckpointedSequenceNum() {
-		log.Infof("[Acceptor] Ignored accept request for sequence number %d since it is below checkpointed sequence number %d", acceptMessage.SequenceNum, a.state.GetLastCheckpointedSequenceNum())
+	if acceptMessage.SequenceNum <= a.StateLog.GetLastCheckpointedSequenceNum() {
+		log.Infof("[Acceptor] Ignored accept request for sequence number %d since it is below checkpointed sequence number %d", acceptMessage.SequenceNum, a.StateLog.GetLastCheckpointedSequenceNum())
 		// return nil, status.Errorf(codes.FailedPrecondition, "sequence number is below checkpointed sequence number")
 		return nil, nil
 	}
 
 	// Create record if not exists
-	a.state.StateLog.CreateRecordIfNotExists(acceptMessage.B, acceptMessage.SequenceNum, acceptMessage.Message)
-	if a.state.StateLog.GetPendingCount() > 0 {
-		a.phaseManager.timer.StartIfNotRunning()
+	a.StateLog.CreateRecordIfNotExists(acceptMessage.B, acceptMessage.SequenceNum, acceptMessage.Message)
+	if a.StateLog.GetPendingCount() > 0 {
+		a.phaseManager.Timer.StartIfNotRunning()
 	}
 
 	// Update record state
-	a.state.StateLog.SetAccepted(acceptMessage.SequenceNum)
+	a.StateLog.SetAccepted(acceptMessage.SequenceNum)
 	log.Infof("[Acceptor] Accepted %s", utils.LoggingString(acceptMessage))
 
 	return &paxospb.AcceptedMessage{
@@ -48,41 +49,41 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 
 	// Check and update phase
 	if !a.phaseManager.HandleBallotNumber(commitMessage.B) {
-		log.Warnf("[Acceptor] Ballot number %s is lower than promised ballot number %s", utils.LoggingString(commitMessage.B), utils.LoggingString(a.state.GetBallotNumber()))
+		log.Warnf("[Acceptor] Ballot number %s is lower than promised ballot number %s", utils.LoggingString(commitMessage.B), utils.LoggingString(a.phaseManager.GetBallotNumber()))
 		return nil, errors.New("ballot number is lower than promised ballot number")
 	}
 
 	// Ignore if below checkpointed sequence number
-	if commitMessage.SequenceNum <= a.state.GetLastCheckpointedSequenceNum() {
-		log.Infof("[Acceptor] Ignored commit request for sequence number %d since it is below checkpointed sequence number %d", commitMessage.SequenceNum, a.state.GetLastCheckpointedSequenceNum())
+	if commitMessage.SequenceNum <= a.StateLog.GetLastCheckpointedSequenceNum() {
+		log.Infof("[Acceptor] Ignored commit request for sequence number %d since it is below checkpointed sequence number %d", commitMessage.SequenceNum, a.StateLog.GetLastCheckpointedSequenceNum())
 		// return &emptypb.Empty{}, status.Errorf(codes.FailedPrecondition, "sequence number is below checkpointed sequence number")
 		return &emptypb.Empty{}, nil
 	}
 
 	// Create record if not exists
-	a.state.StateLog.CreateRecordIfNotExists(commitMessage.B, commitMessage.SequenceNum, commitMessage.Message)
-	if a.state.StateLog.GetPendingCount() > 0 {
-		a.phaseManager.timer.StartIfNotRunning()
+	a.StateLog.CreateRecordIfNotExists(commitMessage.B, commitMessage.SequenceNum, commitMessage.Message)
+	if a.StateLog.GetPendingCount() > 0 {
+		a.phaseManager.Timer.StartIfNotRunning()
 	}
 
 	// Update record state
-	a.state.StateLog.SetCommitted(commitMessage.SequenceNum)
+	a.StateLog.SetCommitted(commitMessage.SequenceNum)
 	log.Infof("[Acceptor] Committed %s", utils.LoggingString(commitMessage))
 
 	// Trigger execution if not executed
-	if !a.state.StateLog.IsExecuted(commitMessage.SequenceNum) {
+	if !a.StateLog.IsExecuted(commitMessage.SequenceNum) {
 		resultCh := make(chan int64, 1)
-		a.executionTriggerCh <- ExecuteRequest{
+		a.executor.GetExecutionTriggerChannel() <- executor.ExecuteRequest{
 			SequenceNum: commitMessage.SequenceNum,
 			ResultCh:    resultCh,
 		}
 		<-resultCh
 
 		// Check if pending count is 0
-		if a.state.StateLog.GetPendingCount() > 0 {
-			a.phaseManager.timer.Reset()
+		if a.StateLog.GetPendingCount() > 0 {
+			a.phaseManager.Timer.Reset()
 		} else {
-			a.phaseManager.timer.StopIfRunning()
+			a.phaseManager.Timer.StopIfRunning()
 		}
 	}
 
@@ -98,7 +99,7 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 func (a *Acceptor) NewViewRequestHandler(newViewMessage *paxospb.NewViewMessage) error {
 	// Check and update phase
 	if !a.phaseManager.HandleBallotNumber(newViewMessage.B) {
-		log.Warnf("[Acceptor] Ballot number %s is lower than promised ballot number %s", utils.LoggingString(newViewMessage.B), utils.LoggingString(a.state.GetBallotNumber()))
+		log.Warnf("[Acceptor] Ballot number %s is lower than promised ballot number %s", utils.LoggingString(newViewMessage.B), utils.LoggingString(a.phaseManager.GetBallotNumber()))
 		return errors.New("ballot number is lower than promised ballot number")
 	}
 
