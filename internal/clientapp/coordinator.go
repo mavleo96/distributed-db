@@ -24,18 +24,20 @@ func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[s
 	log.Infof("Main: Leader nodes: %v", leaderNodes)
 
 	// Process transaction function
-	process := func(data any) (any, error) {
+	process := func(workerID int64, data any) (any, error) {
 		t := data.(*bankpb.Transaction)
 		sender := t.Sender
 
 		// Identify cluster and leader node
 		var leaderNode string
+		var clusterID string
 		var cluster map[string]*models.Node
 		leaderMutex.Lock()
 		for cid, nid := range leaderNodes {
 			node := clusterMap[cid][nid]
 			if slices.Contains(node.Accounts, sender) {
 				leaderNode = nid
+				clusterID = cid
 				cluster = clusterMap[cid]
 				break
 			}
@@ -56,6 +58,14 @@ func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[s
 		if err != nil {
 			log.Errorf("Error processing transaction: %v", err)
 			return nil, err
+		}
+
+		// Update leader node
+		if leaderNode != response.NodeID {
+			leaderMutex.Lock()
+			leaderNodes[clusterID] = response.NodeID
+			log.Warnf("Worker %d: Leader node updated to %s for cluster %s", workerID, response.NodeID, clusterID)
+			leaderMutex.Unlock()
 		}
 		return response, nil
 	}

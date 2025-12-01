@@ -22,7 +22,7 @@ type WorkerPool struct {
 	workerChMap map[int64]chan any
 	signalCh    chan int64
 	activeCount int64
-	process     func(any) (any, error)
+	process     func(workerID int64, data any) (any, error)
 	wg          sync.WaitGroup
 	ctx         context.Context
 	cancel      context.CancelFunc
@@ -75,7 +75,7 @@ func (wp *WorkerPool) Work(workerID int64) {
 			return
 		case data := <-wp.workerChMap[workerID]:
 			wp.IncrementActiveCount()
-			response, err := wp.process(data)
+			response, err := wp.process(workerID, data)
 			if err != nil {
 				log.Errorf("Worker %d: Error: %s", workerID, err)
 			}
@@ -128,7 +128,7 @@ func (wp *WorkerPool) Close() {
 }
 
 // NewWorkerPool creates a new worker pool
-func NewWorkerPool(workers int64, process func(any) (any, error)) *WorkerPool {
+func NewWorkerPool(workers int64, process func(workerID int64, data any) (any, error)) *WorkerPool {
 	// Create a context for the worker pool
 	ctx, cancel := context.WithCancel(context.Background())
 
