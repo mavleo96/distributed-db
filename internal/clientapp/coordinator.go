@@ -12,7 +12,7 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[string][]int64, testSetCh chan TestSet) {
+func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[string][]int64, testSetCh chan TestSet, performanceMetrics *PerformanceMetrics) {
 	// Initialize leader node for each cluster
 	leaderMutex := sync.RWMutex{}
 	leaderNodes := make(map[string]string)
@@ -53,11 +53,15 @@ func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNo
 		timestampMutex.Unlock()
 
 		// Process transaction
+		timeStart := time.Now()
 		response, err := ProcessTransaction(t, cluster, leaderNode, timestamp)
 		if err != nil {
 			log.Errorf("Error processing transaction: %v", err)
 			return nil, err
 		}
+		timeEnd := time.Now()
+		latency := timeEnd.Sub(timeStart)
+		performanceMetrics.AddLatency(latency)
 
 		// Update leader node
 		leaderMutex.RLock()
@@ -94,6 +98,7 @@ assignLoop:
 			currTransactionListIndex = 0
 			currTransactionIndex = 0
 			currTransactionList := testSet.TransactionsLists[currTransactionListIndex]
+			performanceMetrics.Start()
 
 			// Send transactions to idle workers
 			for {
@@ -129,6 +134,7 @@ assignLoop:
 				// If all transaction lists are completed, go to assignLoop and wait for next test set
 				if currTransactionListIndex+1 == len(testSet.TransactionsLists) {
 					log.Infof("Main: Test set %d completed", testSet.SetNumber)
+					performanceMetrics.Stop()
 					continue assignLoop
 				}
 

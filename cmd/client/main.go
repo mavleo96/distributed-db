@@ -31,7 +31,6 @@ func main() {
 	fmt.Println(cfg)
 
 	// Create map of cluster structs
-	// Note: this object is shared by clients
 	clusterMap, err := models.GetClusterMap(cfg.Nodes, cfg.Accounts)
 	if err != nil {
 		log.Fatal(err)
@@ -61,8 +60,9 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	testSetCh := make(chan clientapp.TestSet)
+	performanceMetrics := clientapp.CreatePerformanceMetrics()
 	wg := sync.WaitGroup{}
-	wg.Go(func() { clientapp.Coordinator(ctx, *workers, clusterMap, shardMap, testSetCh) })
+	wg.Go(func() { clientapp.Coordinator(ctx, *workers, clusterMap, shardMap, testSetCh, performanceMetrics) })
 
 	// Main interaction loop
 	// This loop is used to interact with the user and execute commands
@@ -117,14 +117,15 @@ interactionLoop:
 		case "print view":
 			clientapp.SendPrintViewCommand(nodeMap, testSetIndex+1)
 		case "print performance":
-			log.Infof("Print performance command received for test set %d", testSetIndex+1)
-			// clientapp.SendPrintViewCommand(nodeMap, setNum.N1)
+			log.Infof("Printing performance metrics for test set %d", testSetIndex+1)
+			clientapp.PrintPerformanceMetrics(performanceMetrics)
 		case "print reshard":
 			log.Infof("Print reshard command received for test set %d", testSetIndex+1)
 		case "print status":
 			clientapp.SendPrintStatusCommand(nodeMap, testSetIndex+1, 0)
 		case "reset":
 			log.Info("Reset command received")
+			performanceMetrics.Reset()
 			// for _, clientID := range cfg.Clients {
 			// 	resetChannels[clientID] <- true
 			// }
@@ -140,12 +141,3 @@ interactionLoop:
 	wg.Wait()
 	log.Info("Main: Main routine exiting...")
 }
-
-// // nodeStringSlice returns a slice of strings representing the IDs of the nodes
-// func nodeStringSlice(nodes []*models.Node) []string {
-// 	nodeStrings := make([]string, 0)
-// 	for _, node := range nodes {
-// 		nodeStrings = append(nodeStrings, node.ID)
-// 	}
-// 	return nodeStrings
-// }
