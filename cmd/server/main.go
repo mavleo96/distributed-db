@@ -16,7 +16,6 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/paxos"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
-	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
@@ -63,13 +62,13 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// serverData, err := CreateServer(selfNode, clusterPeerNodes, cfg.DBDir, cfg.InitBalance, ctx)
-	serverData, err := CreatePaxosServer(selfNode, clusterPeerNodes, cfg.DBDir, cfg.InitBalance, ctx)
+	serverData, err := CreateServer(ctx, selfNode, clusterPeerNodes, cfg.DBDir, cfg.InitBalance)
+	// serverData, err := paxos.CreatePaxosServer(ctx, selfNode, clusterPeerNodes, cfg.DBDir, cfg.InitBalance)
 	if err != nil {
 		log.Fatal(err)
 	}
 	grpcServer := serverData.grpcServer
-	bankDB := serverData.bankDB
+	db := serverData.db
 
 	lis, err := net.Listen("tcp", selfNode.Address)
 	if err != nil {
@@ -118,9 +117,9 @@ func main() {
 	}
 
 	// Close database
-	if bankDB != nil {
+	if db != nil {
 		log.Info("Closing database...")
-		if err := bankDB.Close(); err != nil {
+		if err := db.Close(); err != nil {
 			log.Warnf("Error closing database: %v", err)
 		}
 	}
@@ -138,58 +137,38 @@ func main() {
 // ServerData represents the data needed to create a server
 type ServerData struct {
 	grpcServer *grpc.Server
-	bankDB     *database.Database
+	db         *database.Database
 	bankNode   *bank.BankServer
 	paxosNode  *paxos.PaxosServer
 }
 
 // CreateServer creates a server with the given data
-func CreateServer(selfNode *models.Node, clusterPeerNodes map[string]*models.Node, dbDir string, initBalance int64, ctx context.Context) (*ServerData, error) {
-	bankDB := &database.Database{}
+func CreateServer(ctx context.Context, selfNode *models.Node, clusterPeerNodes map[string]*models.Node, dbDir string, initBalance int64) (*ServerData, error) {
+
 	dbPath := filepath.Join(dbDir, selfNode.ID+".db")
 	log.Infof("Initializing database at %s", dbPath)
-	if err := bankDB.InitDB(dbPath, selfNode.Accounts, initBalance); err != nil {
+	db, err := database.CreateDatabase(dbPath, selfNode.Accounts, initBalance)
+	if err != nil {
 		return nil, err
 	}
 
 	grpcServer := grpc.NewServer()
 
-	node := bank.NewBankServer(selfNode, clusterPeerNodes, bankDB)
-	log.Infof("[Main] Created bank server with cluster peer nodes: %v", clusterPeerNodes)
-	bankpb.RegisterBankNodeServer(grpcServer, node)
-
-	// Start bank server (it will stop when ctx is cancelled)
-	go node.Start(ctx)
-
-	return &ServerData{
-		grpcServer: grpcServer,
-		bankDB:     bankDB,
-		bankNode:   node,
-	}, nil
-}
-
-// CreateServer creates a server with the given data
-func CreatePaxosServer(selfNode *models.Node, peerNodes map[string]*models.Node, dbDir string, initBalance int64, ctx context.Context) (*ServerData, error) {
-
-	bankDB := &database.Database{}
-	dbPath := filepath.Join(dbDir, selfNode.ID+".db")
-	log.Infof("Initializing database at %s", dbPath)
-	if err := bankDB.InitDB(dbPath, selfNode.Accounts, initBalance); err != nil {
-		return nil, err
-	}
-
-	grpcServer := grpc.NewServer()
-
-	node := paxos.CreatePaxosServer(selfNode, peerNodes, bankDB)
-	log.Infof("[Main] Created paxos server with peer nodes: %v", peerNodes)
+	node := paxos.CreatePaxosServer(selfNode, clusterPeerNodes, db)
+	log.Infof("[Main] Created paxos server with cluster peer nodes: %v", clusterPeerNodes)
 	paxospb.RegisterPaxosNodeServer(grpcServer, node)
 
-	// Start paxos server (it will stop when ctx is cancelled)
+	// node := bank.NewBankServer(selfNode, clusterPeerNodes, bankDB)
+	// log.Infof("[Main] Created bank server with cluster peer nodes: %v", clusterPeerNodes)
+	// bankpb.RegisterBankNodeServer(grpcServer, node)
+
+	// Start server (it will stop when ctx is cancelled)
 	go node.Start(ctx)
 
 	return &ServerData{
 		grpcServer: grpcServer,
-		bankDB:     bankDB,
+		db:         db,
+		bankNode:   nil,
 		paxosNode:  node,
 	}, nil
 }

@@ -14,7 +14,7 @@ import (
 
 func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[string]*models.Node, testSetCh chan TestSet) {
 	// Initialize leader node for each cluster
-	leaderMutex := sync.Mutex{}
+	leaderMutex := sync.RWMutex{}
 	leaderNodes := make(map[string]string)
 	for clusterID, nodes := range clusterMap {
 		leaderNodes[clusterID] = utils.Min(utils.Keys(nodes))
@@ -32,7 +32,7 @@ func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[s
 		var leaderNode string
 		var clusterID string
 		var cluster map[string]*models.Node
-		leaderMutex.Lock()
+		leaderMutex.RLock()
 		for cid, nid := range leaderNodes {
 			node := clusterMap[cid][nid]
 			if slices.Contains(node.Accounts, sender) {
@@ -42,7 +42,7 @@ func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[s
 				break
 			}
 		}
-		leaderMutex.Unlock()
+		leaderMutex.RUnlock()
 
 		// Assign timestamp to transaction
 		timestampMutex.Lock()
@@ -61,12 +61,16 @@ func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[s
 		}
 
 		// Update leader node
-		if leaderNode != response.NodeID {
-			leaderMutex.Lock()
-			leaderNodes[clusterID] = response.NodeID
-			log.Warnf("Worker %d: Leader node updated to %s for cluster %s", workerID, response.NodeID, clusterID)
-			leaderMutex.Unlock()
+		leaderMutex.RLock()
+		leaderNode = leaderNodes[clusterID]
+		leaderMutex.RUnlock()
+		if leaderNode == response.B.NodeID {
+			return response, nil
 		}
+		leaderMutex.Lock()
+		leaderNodes[clusterID] = response.B.NodeID
+		log.Warnf("Worker %d: Leader node updated to %s for cluster %s", workerID, response.B.NodeID, clusterID)
+		leaderMutex.Unlock()
 		return response, nil
 	}
 

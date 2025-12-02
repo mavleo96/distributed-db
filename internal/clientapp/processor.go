@@ -8,6 +8,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 )
 
 const (
@@ -44,9 +45,9 @@ retryLoop:
 				} else {
 					// response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
 					response, err = &bankpb.TransactionResponse{
+						B:         &pb.BallotNumber{N: 0, NodeID: "n0"},
 						Timestamp: request.Timestamp,
 						Sender:    request.Sender,
-						NodeID:    node.ID,
 						Result:    10000,
 					}, nil
 				}
@@ -68,9 +69,9 @@ retryLoop:
 					} else {
 						// response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
 						response, err = &bankpb.TransactionResponse{
+							B:         &pb.BallotNumber{N: 0, NodeID: "n0"},
 							Timestamp: request.Timestamp,
 							Sender:    request.Sender,
-							NodeID:    node.ID,
 							Result:    10000,
 						}, nil
 					}

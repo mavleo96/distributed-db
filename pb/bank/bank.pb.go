@@ -7,6 +7,7 @@
 package bankpb
 
 import (
+	common "github.com/mavleo96/2pc-mavleo96/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -22,11 +23,12 @@ const (
 )
 
 type TransactionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Timestamp     int64                  `protobuf:"varint,1,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
-	Sender        int64                  `protobuf:"varint,2,opt,name=sender,proto3" json:"sender,omitempty"`
-	NodeID        string                 `protobuf:"bytes,3,opt,name=NodeID,proto3" json:"NodeID,omitempty"`
-	Result        int64                  `protobuf:"varint,4,opt,name=result,proto3" json:"result,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	B     *common.BallotNumber   `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
+	// string nodeID = 1;
+	Timestamp     int64 `protobuf:"varint,2,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	Sender        int64 `protobuf:"varint,3,opt,name=sender,proto3" json:"sender,omitempty"`
+	Result        int64 `protobuf:"varint,4,opt,name=result,proto3" json:"result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -61,6 +63,13 @@ func (*TransactionResponse) Descriptor() ([]byte, []int) {
 	return file_bank_proto_rawDescGZIP(), []int{0}
 }
 
+func (x *TransactionResponse) GetB() *common.BallotNumber {
+	if x != nil {
+		return x.B
+	}
+	return nil
+}
+
 func (x *TransactionResponse) GetTimestamp() int64 {
 	if x != nil {
 		return x.Timestamp
@@ -73,13 +82,6 @@ func (x *TransactionResponse) GetSender() int64 {
 		return x.Sender
 	}
 	return 0
-}
-
-func (x *TransactionResponse) GetNodeID() string {
-	if x != nil {
-		return x.NodeID
-	}
-	return ""
 }
 
 func (x *TransactionResponse) GetResult() int64 {
@@ -222,11 +224,11 @@ var File_bank_proto protoreflect.FileDescriptor
 const file_bank_proto_rawDesc = "" +
 	"\n" +
 	"\n" +
-	"bank.proto\x12\x02pb\"{\n" +
-	"\x13TransactionResponse\x12\x1c\n" +
-	"\ttimestamp\x18\x01 \x01(\x03R\ttimestamp\x12\x16\n" +
-	"\x06sender\x18\x02 \x01(\x03R\x06sender\x12\x16\n" +
-	"\x06NodeID\x18\x03 \x01(\tR\x06NodeID\x12\x16\n" +
+	"bank.proto\x12\x02pb\x1a\fcommon.proto\"\x83\x01\n" +
+	"\x13TransactionResponse\x12\x1e\n" +
+	"\x01b\x18\x01 \x01(\v2\x10.pb.BallotNumberR\x01b\x12\x1c\n" +
+	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x16\n" +
+	"\x06sender\x18\x03 \x01(\x03R\x06sender\x12\x16\n" +
 	"\x06result\x18\x04 \x01(\x03R\x06result\"}\n" +
 	"\x12TransactionRequest\x121\n" +
 	"\vtransaction\x18\x01 \x01(\v2\x0f.pb.TransactionR\vtransaction\x12\x1c\n" +
@@ -258,18 +260,20 @@ var file_bank_proto_goTypes = []any{
 	(*TransactionResponse)(nil), // 0: pb.TransactionResponse
 	(*TransactionRequest)(nil),  // 1: pb.TransactionRequest
 	(*Transaction)(nil),         // 2: pb.Transaction
+	(*common.BallotNumber)(nil), // 3: pb.BallotNumber
 }
 var file_bank_proto_depIdxs = []int32{
-	2, // 0: pb.TransactionRequest.transaction:type_name -> pb.Transaction
-	1, // 1: pb.BankNode.TransferRequest:input_type -> pb.TransactionRequest
-	1, // 2: pb.BankNode.ReadOnlyRequest:input_type -> pb.TransactionRequest
-	0, // 3: pb.BankNode.TransferRequest:output_type -> pb.TransactionResponse
-	0, // 4: pb.BankNode.ReadOnlyRequest:output_type -> pb.TransactionResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	3, // 0: pb.TransactionResponse.b:type_name -> pb.BallotNumber
+	2, // 1: pb.TransactionRequest.transaction:type_name -> pb.Transaction
+	1, // 2: pb.BankNode.TransferRequest:input_type -> pb.TransactionRequest
+	1, // 3: pb.BankNode.ReadOnlyRequest:input_type -> pb.TransactionRequest
+	0, // 4: pb.BankNode.TransferRequest:output_type -> pb.TransactionResponse
+	0, // 5: pb.BankNode.ReadOnlyRequest:output_type -> pb.TransactionResponse
+	4, // [4:6] is the sub-list for method output_type
+	2, // [2:4] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_bank_proto_init() }

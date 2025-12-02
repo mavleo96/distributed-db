@@ -161,8 +161,8 @@ func transactionResponseString(x *bankpb.TransactionResponse) string {
 	if x == nil {
 		return "<REPLY, nil>"
 	}
-	// return fmt.Sprintf("<REPLY, %s, %d, %d, %d>", ballotNumberString(&pb.BallotNumber{N: 0, NodeID: ""}), x.Timestamp, x.Sender, x.Result)
-	return fmt.Sprintf("<REPLY, %s, %d, %d, %d>", x.NodeID, x.Timestamp, x.Sender, x.Result)
+	return fmt.Sprintf("<REPLY, %s, %d, %d, %d>", ballotNumberString(x.B), x.Timestamp, x.Sender, x.Result)
+	// return fmt.Sprintf("<REPLY, %s, %d, %d, %d>", x.NodeID, x.Timestamp, x.Sender, x.Result)
 }
 
 func catchupRequestMessageString(x *paxospb.CatchupRequestMessage) string {
