@@ -59,6 +59,18 @@ func (lm *lockManager) releaseLocks(req *bankpb.TransactionRequest) {
 	}
 }
 
+// releaseAllLocks releases all locks.
+func (lm *lockManager) releaseAllLocks() {
+	lm.mu.Lock()
+	defer lm.mu.Unlock()
+	for hash, lockSlice := range lm.activeLocks {
+		for _, id := range lockSlice {
+			lm.locks[id].Unlock()
+		}
+		delete(lm.activeLocks, hash)
+	}
+}
+
 // createLockManager creates a new lock manager.
 func createLockManager() *lockManager {
 	return &lockManager{

@@ -120,6 +120,7 @@ executeLoop:
 					log.Fatalf("[Executor] Failed to set balance for client %d: %v", clientID, err)
 				}
 			}
+			e.db.ReleaseAllLocks()
 			log.Infof("[Executor] Installed checkpoint for sequence number %d", checkpointInstallRequest.SequenceNum)
 
 			// Update state

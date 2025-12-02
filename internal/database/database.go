@@ -64,6 +64,10 @@ func (d *Database) ReleaseLocks(req *bankpb.TransactionRequest) {
 	d.lm.releaseLocks(req)
 }
 
+func (d *Database) ReleaseAllLocks() {
+	d.lm.releaseAllLocks()
+}
+
 // Builder methods
 
 // Reset resets the database by setting the initial balance for all accounts to the given value.
