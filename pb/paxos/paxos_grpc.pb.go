@@ -8,7 +8,6 @@ package paxospb
 
 import (
 	context "context"
-	bank "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -22,9 +21,6 @@ import (
 const _ = grpc.SupportPackageIsVersion7
 
 const (
-	PaxosNode_TransferRequest_FullMethodName   = "/pb.PaxosNode/TransferRequest"
-	PaxosNode_ReadOnlyRequest_FullMethodName   = "/pb.PaxosNode/ReadOnlyRequest"
-	PaxosNode_ForwardRequest_FullMethodName    = "/pb.PaxosNode/ForwardRequest"
 	PaxosNode_PrepareRequest_FullMethodName    = "/pb.PaxosNode/PrepareRequest"
 	PaxosNode_AcceptRequest_FullMethodName     = "/pb.PaxosNode/AcceptRequest"
 	PaxosNode_CommitRequest_FullMethodName     = "/pb.PaxosNode/CommitRequest"
@@ -42,9 +38,6 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type PaxosNodeClient interface {
-	TransferRequest(ctx context.Context, in *bank.TransactionRequest, opts ...grpc.CallOption) (*bank.TransactionResponse, error)
-	ReadOnlyRequest(ctx context.Context, in *bank.TransactionRequest, opts ...grpc.CallOption) (*bank.TransactionResponse, error)
-	ForwardRequest(ctx context.Context, in *bank.TransactionRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	PrepareRequest(ctx context.Context, in *PrepareMessage, opts ...grpc.CallOption) (*AckMessage, error)
 	AcceptRequest(ctx context.Context, in *AcceptMessage, opts ...grpc.CallOption) (*AcceptedMessage, error)
 	CommitRequest(ctx context.Context, in *CommitMessage, opts ...grpc.CallOption) (*emptypb.Empty, error)
@@ -64,33 +57,6 @@ type paxosNodeClient struct {
 
 func NewPaxosNodeClient(cc grpc.ClientConnInterface) PaxosNodeClient {
 	return &paxosNodeClient{cc}
-}
-
-func (c *paxosNodeClient) TransferRequest(ctx context.Context, in *bank.TransactionRequest, opts ...grpc.CallOption) (*bank.TransactionResponse, error) {
-	out := new(bank.TransactionResponse)
-	err := c.cc.Invoke(ctx, PaxosNode_TransferRequest_FullMethodName, in, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *paxosNodeClient) ReadOnlyRequest(ctx context.Context, in *bank.TransactionRequest, opts ...grpc.CallOption) (*bank.TransactionResponse, error) {
-	out := new(bank.TransactionResponse)
-	err := c.cc.Invoke(ctx, PaxosNode_ReadOnlyRequest_FullMethodName, in, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *paxosNodeClient) ForwardRequest(ctx context.Context, in *bank.TransactionRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
-	out := new(emptypb.Empty)
-	err := c.cc.Invoke(ctx, PaxosNode_ForwardRequest_FullMethodName, in, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 func (c *paxosNodeClient) PrepareRequest(ctx context.Context, in *PrepareMessage, opts ...grpc.CallOption) (*AckMessage, error) {
@@ -219,9 +185,6 @@ func (c *paxosNodeClient) PrintView(ctx context.Context, in *wrapperspb.Int64Val
 // All implementations must embed UnimplementedPaxosNodeServer
 // for forward compatibility
 type PaxosNodeServer interface {
-	TransferRequest(context.Context, *bank.TransactionRequest) (*bank.TransactionResponse, error)
-	ReadOnlyRequest(context.Context, *bank.TransactionRequest) (*bank.TransactionResponse, error)
-	ForwardRequest(context.Context, *bank.TransactionRequest) (*emptypb.Empty, error)
 	PrepareRequest(context.Context, *PrepareMessage) (*AckMessage, error)
 	AcceptRequest(context.Context, *AcceptMessage) (*AcceptedMessage, error)
 	CommitRequest(context.Context, *CommitMessage) (*emptypb.Empty, error)
@@ -240,15 +203,6 @@ type PaxosNodeServer interface {
 type UnimplementedPaxosNodeServer struct {
 }
 
-func (UnimplementedPaxosNodeServer) TransferRequest(context.Context, *bank.TransactionRequest) (*bank.TransactionResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method TransferRequest not implemented")
-}
-func (UnimplementedPaxosNodeServer) ReadOnlyRequest(context.Context, *bank.TransactionRequest) (*bank.TransactionResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method ReadOnlyRequest not implemented")
-}
-func (UnimplementedPaxosNodeServer) ForwardRequest(context.Context, *bank.TransactionRequest) (*emptypb.Empty, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method ForwardRequest not implemented")
-}
 func (UnimplementedPaxosNodeServer) PrepareRequest(context.Context, *PrepareMessage) (*AckMessage, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrepareRequest not implemented")
 }
@@ -293,60 +247,6 @@ type UnsafePaxosNodeServer interface {
 
 func RegisterPaxosNodeServer(s grpc.ServiceRegistrar, srv PaxosNodeServer) {
 	s.RegisterService(&PaxosNode_ServiceDesc, srv)
-}
-
-func _PaxosNode_TransferRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(bank.TransactionRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(PaxosNodeServer).TransferRequest(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: PaxosNode_TransferRequest_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosNodeServer).TransferRequest(ctx, req.(*bank.TransactionRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _PaxosNode_ReadOnlyRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(bank.TransactionRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(PaxosNodeServer).ReadOnlyRequest(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: PaxosNode_ReadOnlyRequest_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosNodeServer).ReadOnlyRequest(ctx, req.(*bank.TransactionRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _PaxosNode_ForwardRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(bank.TransactionRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(PaxosNodeServer).ForwardRequest(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: PaxosNode_ForwardRequest_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosNodeServer).ForwardRequest(ctx, req.(*bank.TransactionRequest))
-	}
-	return interceptor(ctx, in, info, handler)
 }
 
 func _PaxosNode_PrepareRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -557,18 +457,6 @@ var PaxosNode_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "pb.PaxosNode",
 	HandlerType: (*PaxosNodeServer)(nil),
 	Methods: []grpc.MethodDesc{
-		{
-			MethodName: "TransferRequest",
-			Handler:    _PaxosNode_TransferRequest_Handler,
-		},
-		{
-			MethodName: "ReadOnlyRequest",
-			Handler:    _PaxosNode_ReadOnlyRequest_Handler,
-		},
-		{
-			MethodName: "ForwardRequest",
-			Handler:    _PaxosNode_ForwardRequest_Handler,
-		},
 		{
 			MethodName: "PrepareRequest",
 			Handler:    _PaxosNode_PrepareRequest_Handler,

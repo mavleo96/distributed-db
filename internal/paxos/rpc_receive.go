@@ -5,7 +5,6 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
-	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
@@ -150,35 +149,35 @@ func (s *PaxosServer) CheckpointRequest(ctx context.Context, req *paxospb.Checkp
 	return &emptypb.Empty{}, nil
 }
 
-// ForwardRequest handles the forward request and forwards it to the leader
-func (s *PaxosServer) ForwardRequest(ctx context.Context, req *bankpb.TransactionRequest) (*emptypb.Empty, error) {
-	if !s.config.Alive {
-		log.Warnf("[ForwardRequest] Node %s is not alive", s.id)
-		return nil, status.Errorf(codes.Unavailable, "node not alive")
-	}
+// // ForwardRequest handles the forward request and forwards it to the leader
+// func (s *PaxosServer) ForwardRequest(ctx context.Context, req *bankpb.TransactionRequest) (*emptypb.Empty, error) {
+// 	if !s.config.Alive {
+// 		log.Warnf("[ForwardRequest] Node %s is not alive", s.id)
+// 		return nil, status.Errorf(codes.Unavailable, "node not alive")
+// 	}
 
-	// Ignore if not leader
-	if !s.phaseManager.IsLeader() {
-		log.Warnf("[ForwardRequest] Node %s is not leader", s.id)
-		return nil, status.Errorf(codes.Unavailable, "not leader")
-	}
+// 	// Ignore if not leader
+// 	if !s.phaseManager.IsLeader() {
+// 		log.Warnf("[ForwardRequest] Node %s is not leader", s.id)
+// 		return nil, status.Errorf(codes.Unavailable, "not leader")
+// 	}
 
-	// Ignore if timestamp is already processed
-	// timestamp, _ := s.dedupTable.GetLastResult(req.Sender)
-	// if timestamp != 0 && req.Timestamp <= timestamp {
-	_, executed := s.dedupTable.GetResult(req.Sender, req.Timestamp)
-	if executed {
-		log.Infof("[ForwardRequest] Ignored %s since timestamp is already processed", utils.LoggingString(req))
-		return &emptypb.Empty{}, nil
-	}
+// 	// Ignore if timestamp is already processed
+// 	// timestamp, _ := s.dedupTable.GetLastResult(req.Sender)
+// 	// if timestamp != 0 && req.Timestamp <= timestamp {
+// 	_, executed := s.dedupTable.GetResult(req.Sender, req.Timestamp)
+// 	if executed {
+// 		log.Infof("[ForwardRequest] Ignored %s since timestamp is already processed", utils.LoggingString(req))
+// 		return &emptypb.Empty{}, nil
+// 	}
 
-	// Handle transaction request if not already handled
-	if sequenceNum := s.stateLog.GetSequenceNumber(req); sequenceNum == 0 {
-		s.proposer.HandleTransactionRequest(req)
-	}
+// 	// Handle transaction request if not already handled
+// 	if sequenceNum := s.stateLog.GetSequenceNumber(req); sequenceNum == 0 {
+// 		s.proposer.HandleTransactionRequest(req)
+// 	}
 
-	return &emptypb.Empty{}, nil
-}
+// 	return &emptypb.Empty{}, nil
+// }
 
 // CatchupRequest handles the catchup request and returns the committed records
 func (s *PaxosServer) CatchupRequest(ctx context.Context, req *paxospb.CatchupRequestMessage) (*paxospb.CatchupMessage, error) {

@@ -7,11 +7,6 @@ import (
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
-// Response Constants
-
-// EmptyTransactionResponse is the response returned when a transaction is unsuccessful
-var EmptyTransactionResponse = &bankpb.TransactionResponse{}
-
 // NoOperation is the request returned when no operation is needed
 var NoOpTransaction = &bankpb.Transaction{Type: bankpb.Type_TYPE_NOOP}
 var NoOperationRequest = &bankpb.TransactionRequest{Transaction: NoOpTransaction}

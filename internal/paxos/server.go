@@ -9,6 +9,8 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	"github.com/mavleo96/2pc-mavleo96/internal/timer"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -44,6 +46,46 @@ func (s *PaxosServer) Start(ctx context.Context) {
 
 	s.wg.Wait()
 }
+
+// Methods to expose to bank server
+
+func (s *PaxosServer) GetProposerCtx() context.Context {
+	return s.phaseManager.GetProposerCtx()
+}
+
+func (s *PaxosServer) GetTimerCtx() context.Context {
+	return s.phaseManager.GetTimerCtx()
+}
+
+func (s *PaxosServer) GetInitiateElectionCh() chan<- InitiateElectionRequest {
+	return s.phaseManager.GetInitiateElectionCh()
+}
+
+func (s *PaxosServer) GetDedupTable() *statelog.DedupTable {
+	return s.dedupTable
+}
+
+func (s *PaxosServer) GetStateLog() *statelog.StateLog {
+	return s.stateLog
+}
+
+func (s *PaxosServer) GetTimer() *timer.SimpleTimer {
+	return s.phaseManager.Timer
+}
+
+func (s *PaxosServer) HandleTransactionRequest(req *bankpb.TransactionRequest) error {
+	return s.proposer.HandleTransactionRequest(req)
+}
+
+func (s *PaxosServer) IsLeader() bool {
+	return s.phaseManager.IsLeader()
+}
+
+func (s *PaxosServer) GetBallotNumber() *pb.BallotNumber {
+	return s.phaseManager.GetBallotNumber()
+}
+
+// Builder method
 
 // CreatePaxosServer creates a new PaxosServer instance
 func CreatePaxosServer(id string, peerNodes map[string]*models.Node, bankDB *database.Database) *PaxosServer {

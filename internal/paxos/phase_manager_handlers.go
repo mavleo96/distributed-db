@@ -61,6 +61,8 @@ func (pm *PhaseManager) PrepareQueueHandler(expiredTime time.Time) (bool, *pb.Ba
 
 // PrepareRequestHandler handles the prepare request; waits for response and returns ack message if accepted
 func (pm *PhaseManager) PrepareRequestHandler(prepareMessage *paxospb.PrepareMessage) (*paxospb.AckMessage, error) {
+	log.Infof("[PrepareRequestHandler] Received prepare request for ballot number %s", utils.LoggingString(prepareMessage.B))
+
 	// Log the prepare request
 	responseCh := make(chan bool, 1)
 	prepareMessageEntry := &PrepareMessageEntry{

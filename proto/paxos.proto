@@ -10,10 +10,6 @@ import "common.proto";
 option go_package = "github.com/mavleo96/2pc-mavleo96/pb/paxos;paxospb";
 
 service PaxosNode {
-    rpc TransferRequest (TransactionRequest) returns (TransactionResponse);
-    rpc ReadOnlyRequest (TransactionRequest) returns (TransactionResponse);
-    rpc ForwardRequest (TransactionRequest) returns (google.protobuf.Empty);
-
     rpc PrepareRequest (PrepareMessage) returns (AckMessage);
     rpc AcceptRequest (AcceptMessage) returns (AcceptedMessage);
     rpc CommitRequest (CommitMessage) returns (google.protobuf.Empty);
@@ -57,14 +53,16 @@ message AckMessage {
 message AcceptMessage {
     BallotNumber b = 1;
     int64 sequenceNum = 2;
-    TransactionRequest message = 3;
+    PhaseType phase = 3;
+    TransactionRequest message = 4;
 }
 
 message AcceptedMessage {
     BallotNumber b = 1;
     int64 sequenceNum = 2;
-    TransactionRequest message = 3;
-    string nodeID = 4;
+    PhaseType phase = 3;
+    TransactionRequest message = 4;
+    string nodeID = 5;
 }
 
 // ---------- Commit ----------
@@ -72,7 +70,8 @@ message AcceptedMessage {
 message CommitMessage {
     BallotNumber b = 1;
     int64 sequenceNum = 2;
-    TransactionRequest message = 3;
+    PhaseType phase = 3;
+    TransactionRequest message = 4;
 }
 
 // ---------- Checkpoint ----------
@@ -112,4 +111,13 @@ message CatchupMessage {
     BallotNumber b = 1;
     Checkpoint checkpoint = 2;
     repeated CommitMessage commitLog = 3;
+}
+
+// ---------- 2PC Paramater ----------
+
+enum PhaseType {
+    PHASE_NULL = 0;        // represents INTRASHARD
+    PHASE_PREPARE = 1;     // represents "P"
+    PHASE_COMMIT = 2;      // represents "C"
+    PHASE_ABORT = 3;       // represents "A"
 }

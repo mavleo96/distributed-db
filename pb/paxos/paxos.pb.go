@@ -25,6 +25,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type PhaseType int32
+
+const (
+	PhaseType_PHASE_NULL    PhaseType = 0 // represents INTRASHARD
+	PhaseType_PHASE_PREPARE PhaseType = 1 // represents "P"
+	PhaseType_PHASE_COMMIT  PhaseType = 2 // represents "C"
+	PhaseType_PHASE_ABORT   PhaseType = 3 // represents "A"
+)
+
+// Enum value maps for PhaseType.
+var (
+	PhaseType_name = map[int32]string{
+		0: "PHASE_NULL",
+		1: "PHASE_PREPARE",
+		2: "PHASE_COMMIT",
+		3: "PHASE_ABORT",
+	}
+	PhaseType_value = map[string]int32{
+		"PHASE_NULL":    0,
+		"PHASE_PREPARE": 1,
+		"PHASE_COMMIT":  2,
+		"PHASE_ABORT":   3,
+	}
+)
+
+func (x PhaseType) Enum() *PhaseType {
+	p := new(PhaseType)
+	*p = x
+	return p
+}
+
+func (x PhaseType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PhaseType) Descriptor() protoreflect.EnumDescriptor {
+	return file_paxos_proto_enumTypes[0].Descriptor()
+}
+
+func (PhaseType) Type() protoreflect.EnumType {
+	return &file_paxos_proto_enumTypes[0]
+}
+
+func (x PhaseType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PhaseType.Descriptor instead.
+func (PhaseType) EnumDescriptor() ([]byte, []int) {
+	return file_paxos_proto_rawDescGZIP(), []int{0}
+}
+
 type StatusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TestSet       int64                  `protobuf:"varint,1,opt,name=testSet,proto3" json:"testSet,omitempty"`
@@ -229,7 +281,8 @@ type AcceptMessage struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	B             *common.BallotNumber     `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
 	SequenceNum   int64                    `protobuf:"varint,2,opt,name=sequenceNum,proto3" json:"sequenceNum,omitempty"`
-	Message       *bank.TransactionRequest `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	Phase         PhaseType                `protobuf:"varint,3,opt,name=phase,proto3,enum=pb.PhaseType" json:"phase,omitempty"`
+	Message       *bank.TransactionRequest `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -278,6 +331,13 @@ func (x *AcceptMessage) GetSequenceNum() int64 {
 	return 0
 }
 
+func (x *AcceptMessage) GetPhase() PhaseType {
+	if x != nil {
+		return x.Phase
+	}
+	return PhaseType_PHASE_NULL
+}
+
 func (x *AcceptMessage) GetMessage() *bank.TransactionRequest {
 	if x != nil {
 		return x.Message
@@ -289,8 +349,9 @@ type AcceptedMessage struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	B             *common.BallotNumber     `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
 	SequenceNum   int64                    `protobuf:"varint,2,opt,name=sequenceNum,proto3" json:"sequenceNum,omitempty"`
-	Message       *bank.TransactionRequest `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	NodeID        string                   `protobuf:"bytes,4,opt,name=nodeID,proto3" json:"nodeID,omitempty"`
+	Phase         PhaseType                `protobuf:"varint,3,opt,name=phase,proto3,enum=pb.PhaseType" json:"phase,omitempty"`
+	Message       *bank.TransactionRequest `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	NodeID        string                   `protobuf:"bytes,5,opt,name=nodeID,proto3" json:"nodeID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -339,6 +400,13 @@ func (x *AcceptedMessage) GetSequenceNum() int64 {
 	return 0
 }
 
+func (x *AcceptedMessage) GetPhase() PhaseType {
+	if x != nil {
+		return x.Phase
+	}
+	return PhaseType_PHASE_NULL
+}
+
 func (x *AcceptedMessage) GetMessage() *bank.TransactionRequest {
 	if x != nil {
 		return x.Message
@@ -357,7 +425,8 @@ type CommitMessage struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	B             *common.BallotNumber     `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
 	SequenceNum   int64                    `protobuf:"varint,2,opt,name=sequenceNum,proto3" json:"sequenceNum,omitempty"`
-	Message       *bank.TransactionRequest `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	Phase         PhaseType                `protobuf:"varint,3,opt,name=phase,proto3,enum=pb.PhaseType" json:"phase,omitempty"`
+	Message       *bank.TransactionRequest `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -404,6 +473,13 @@ func (x *CommitMessage) GetSequenceNum() int64 {
 		return x.SequenceNum
 	}
 	return 0
+}
+
+func (x *CommitMessage) GetPhase() PhaseType {
+	if x != nil {
+		return x.Phase
+	}
+	return PhaseType_PHASE_NULL
 }
 
 func (x *CommitMessage) GetMessage() *bank.TransactionRequest {
@@ -766,20 +842,23 @@ const file_paxos_proto_rawDesc = "" +
 	"AckMessage\x12\x1e\n" +
 	"\x01b\x18\x01 \x01(\v2\x10.pb.BallotNumberR\x01b\x12 \n" +
 	"\vsequenceNum\x18\x02 \x01(\x03R\vsequenceNum\x121\n" +
-	"\tacceptLog\x18\x03 \x03(\v2\x13.pb.AcceptedMessageR\tacceptLog\"\x83\x01\n" +
+	"\tacceptLog\x18\x03 \x03(\v2\x13.pb.AcceptedMessageR\tacceptLog\"\xa8\x01\n" +
 	"\rAcceptMessage\x12\x1e\n" +
 	"\x01b\x18\x01 \x01(\v2\x10.pb.BallotNumberR\x01b\x12 \n" +
-	"\vsequenceNum\x18\x02 \x01(\x03R\vsequenceNum\x120\n" +
-	"\amessage\x18\x03 \x01(\v2\x16.pb.TransactionRequestR\amessage\"\x9d\x01\n" +
+	"\vsequenceNum\x18\x02 \x01(\x03R\vsequenceNum\x12#\n" +
+	"\x05phase\x18\x03 \x01(\x0e2\r.pb.PhaseTypeR\x05phase\x120\n" +
+	"\amessage\x18\x04 \x01(\v2\x16.pb.TransactionRequestR\amessage\"\xc2\x01\n" +
 	"\x0fAcceptedMessage\x12\x1e\n" +
 	"\x01b\x18\x01 \x01(\v2\x10.pb.BallotNumberR\x01b\x12 \n" +
-	"\vsequenceNum\x18\x02 \x01(\x03R\vsequenceNum\x120\n" +
-	"\amessage\x18\x03 \x01(\v2\x16.pb.TransactionRequestR\amessage\x12\x16\n" +
-	"\x06nodeID\x18\x04 \x01(\tR\x06nodeID\"\x83\x01\n" +
+	"\vsequenceNum\x18\x02 \x01(\x03R\vsequenceNum\x12#\n" +
+	"\x05phase\x18\x03 \x01(\x0e2\r.pb.PhaseTypeR\x05phase\x120\n" +
+	"\amessage\x18\x04 \x01(\v2\x16.pb.TransactionRequestR\amessage\x12\x16\n" +
+	"\x06nodeID\x18\x05 \x01(\tR\x06nodeID\"\xa8\x01\n" +
 	"\rCommitMessage\x12\x1e\n" +
 	"\x01b\x18\x01 \x01(\v2\x10.pb.BallotNumberR\x01b\x12 \n" +
-	"\vsequenceNum\x18\x02 \x01(\x03R\vsequenceNum\x120\n" +
-	"\amessage\x18\x03 \x01(\v2\x16.pb.TransactionRequestR\amessage\"M\n" +
+	"\vsequenceNum\x18\x02 \x01(\x03R\vsequenceNum\x12#\n" +
+	"\x05phase\x18\x03 \x01(\x0e2\r.pb.PhaseTypeR\x05phase\x120\n" +
+	"\amessage\x18\x04 \x01(\v2\x16.pb.TransactionRequestR\amessage\"M\n" +
 	"\x11CheckpointMessage\x12 \n" +
 	"\vsequenceNum\x18\x01 \x01(\x03R\vsequenceNum\x12\x16\n" +
 	"\x06digest\x18\x02 \x01(\fR\x06digest\"P\n" +
@@ -806,11 +885,14 @@ const file_paxos_proto_rawDesc = "" +
 	"\n" +
 	"checkpoint\x18\x02 \x01(\v2\x0e.pb.CheckpointR\n" +
 	"checkpoint\x12/\n" +
-	"\tcommitLog\x18\x03 \x03(\v2\x11.pb.CommitMessageR\tcommitLog2\xfa\x06\n" +
-	"\tPaxosNode\x12B\n" +
-	"\x0fTransferRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12B\n" +
-	"\x0fReadOnlyRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12@\n" +
-	"\x0eForwardRequest\x12\x16.pb.TransactionRequest\x1a\x16.google.protobuf.Empty\x124\n" +
+	"\tcommitLog\x18\x03 \x03(\v2\x11.pb.CommitMessageR\tcommitLog*Q\n" +
+	"\tPhaseType\x12\x0e\n" +
+	"\n" +
+	"PHASE_NULL\x10\x00\x12\x11\n" +
+	"\rPHASE_PREPARE\x10\x01\x12\x10\n" +
+	"\fPHASE_COMMIT\x10\x02\x12\x0f\n" +
+	"\vPHASE_ABORT\x10\x032\xb0\x05\n" +
+	"\tPaxosNode\x124\n" +
 	"\x0ePrepareRequest\x12\x12.pb.PrepareMessage\x1a\x0e.pb.AckMessage\x127\n" +
 	"\rAcceptRequest\x12\x11.pb.AcceptMessage\x1a\x13.pb.AcceptedMessage\x12:\n" +
 	"\rCommitRequest\x12\x11.pb.CommitMessage\x1a\x16.google.protobuf.Empty\x12B\n" +
@@ -835,77 +917,75 @@ func file_paxos_proto_rawDescGZIP() []byte {
 	return file_paxos_proto_rawDescData
 }
 
+var file_paxos_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_paxos_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_paxos_proto_goTypes = []any{
-	(*StatusRequest)(nil),            // 0: pb.StatusRequest
-	(*ResetRequest)(nil),             // 1: pb.ResetRequest
-	(*PrepareMessage)(nil),           // 2: pb.PrepareMessage
-	(*AckMessage)(nil),               // 3: pb.AckMessage
-	(*AcceptMessage)(nil),            // 4: pb.AcceptMessage
-	(*AcceptedMessage)(nil),          // 5: pb.AcceptedMessage
-	(*CommitMessage)(nil),            // 6: pb.CommitMessage
-	(*CheckpointMessage)(nil),        // 7: pb.CheckpointMessage
-	(*GetCheckpointMessage)(nil),     // 8: pb.GetCheckpointMessage
-	(*Checkpoint)(nil),               // 9: pb.Checkpoint
-	(*NewViewMessage)(nil),           // 10: pb.NewViewMessage
-	(*CatchupRequestMessage)(nil),    // 11: pb.CatchupRequestMessage
-	(*CatchupMessage)(nil),           // 12: pb.CatchupMessage
-	nil,                              // 13: pb.Checkpoint.SnapshotEntry
-	(*common.BallotNumber)(nil),      // 14: pb.BallotNumber
-	(*bank.TransactionRequest)(nil),  // 15: pb.TransactionRequest
-	(*wrapperspb.Int64Value)(nil),    // 16: google.protobuf.Int64Value
-	(*bank.TransactionResponse)(nil), // 17: pb.TransactionResponse
-	(*emptypb.Empty)(nil),            // 18: google.protobuf.Empty
+	(PhaseType)(0),                  // 0: pb.PhaseType
+	(*StatusRequest)(nil),           // 1: pb.StatusRequest
+	(*ResetRequest)(nil),            // 2: pb.ResetRequest
+	(*PrepareMessage)(nil),          // 3: pb.PrepareMessage
+	(*AckMessage)(nil),              // 4: pb.AckMessage
+	(*AcceptMessage)(nil),           // 5: pb.AcceptMessage
+	(*AcceptedMessage)(nil),         // 6: pb.AcceptedMessage
+	(*CommitMessage)(nil),           // 7: pb.CommitMessage
+	(*CheckpointMessage)(nil),       // 8: pb.CheckpointMessage
+	(*GetCheckpointMessage)(nil),    // 9: pb.GetCheckpointMessage
+	(*Checkpoint)(nil),              // 10: pb.Checkpoint
+	(*NewViewMessage)(nil),          // 11: pb.NewViewMessage
+	(*CatchupRequestMessage)(nil),   // 12: pb.CatchupRequestMessage
+	(*CatchupMessage)(nil),          // 13: pb.CatchupMessage
+	nil,                             // 14: pb.Checkpoint.SnapshotEntry
+	(*common.BallotNumber)(nil),     // 15: pb.BallotNumber
+	(*bank.TransactionRequest)(nil), // 16: pb.TransactionRequest
+	(*wrapperspb.Int64Value)(nil),   // 17: google.protobuf.Int64Value
+	(*emptypb.Empty)(nil),           // 18: google.protobuf.Empty
 }
 var file_paxos_proto_depIdxs = []int32{
-	14, // 0: pb.PrepareMessage.b:type_name -> pb.BallotNumber
-	14, // 1: pb.AckMessage.b:type_name -> pb.BallotNumber
-	5,  // 2: pb.AckMessage.acceptLog:type_name -> pb.AcceptedMessage
-	14, // 3: pb.AcceptMessage.b:type_name -> pb.BallotNumber
-	15, // 4: pb.AcceptMessage.message:type_name -> pb.TransactionRequest
-	14, // 5: pb.AcceptedMessage.b:type_name -> pb.BallotNumber
-	15, // 6: pb.AcceptedMessage.message:type_name -> pb.TransactionRequest
-	14, // 7: pb.CommitMessage.b:type_name -> pb.BallotNumber
-	15, // 8: pb.CommitMessage.message:type_name -> pb.TransactionRequest
-	13, // 9: pb.Checkpoint.snapshot:type_name -> pb.Checkpoint.SnapshotEntry
-	14, // 10: pb.NewViewMessage.b:type_name -> pb.BallotNumber
-	4,  // 11: pb.NewViewMessage.acceptLog:type_name -> pb.AcceptMessage
-	14, // 12: pb.CatchupMessage.b:type_name -> pb.BallotNumber
-	9,  // 13: pb.CatchupMessage.checkpoint:type_name -> pb.Checkpoint
-	6,  // 14: pb.CatchupMessage.commitLog:type_name -> pb.CommitMessage
-	15, // 15: pb.PaxosNode.TransferRequest:input_type -> pb.TransactionRequest
-	15, // 16: pb.PaxosNode.ReadOnlyRequest:input_type -> pb.TransactionRequest
-	15, // 17: pb.PaxosNode.ForwardRequest:input_type -> pb.TransactionRequest
-	2,  // 18: pb.PaxosNode.PrepareRequest:input_type -> pb.PrepareMessage
-	4,  // 19: pb.PaxosNode.AcceptRequest:input_type -> pb.AcceptMessage
-	6,  // 20: pb.PaxosNode.CommitRequest:input_type -> pb.CommitMessage
-	7,  // 21: pb.PaxosNode.CheckpointRequest:input_type -> pb.CheckpointMessage
-	10, // 22: pb.PaxosNode.NewViewRequest:input_type -> pb.NewViewMessage
-	11, // 23: pb.PaxosNode.CatchupRequest:input_type -> pb.CatchupRequestMessage
-	8,  // 24: pb.PaxosNode.GetCheckpoint:input_type -> pb.GetCheckpointMessage
-	16, // 25: pb.PaxosNode.PrintLog:input_type -> google.protobuf.Int64Value
-	16, // 26: pb.PaxosNode.PrintDB:input_type -> google.protobuf.Int64Value
-	0,  // 27: pb.PaxosNode.PrintStatus:input_type -> pb.StatusRequest
-	16, // 28: pb.PaxosNode.PrintView:input_type -> google.protobuf.Int64Value
-	17, // 29: pb.PaxosNode.TransferRequest:output_type -> pb.TransactionResponse
-	17, // 30: pb.PaxosNode.ReadOnlyRequest:output_type -> pb.TransactionResponse
-	18, // 31: pb.PaxosNode.ForwardRequest:output_type -> google.protobuf.Empty
-	3,  // 32: pb.PaxosNode.PrepareRequest:output_type -> pb.AckMessage
-	5,  // 33: pb.PaxosNode.AcceptRequest:output_type -> pb.AcceptedMessage
-	18, // 34: pb.PaxosNode.CommitRequest:output_type -> google.protobuf.Empty
-	18, // 35: pb.PaxosNode.CheckpointRequest:output_type -> google.protobuf.Empty
-	5,  // 36: pb.PaxosNode.NewViewRequest:output_type -> pb.AcceptedMessage
-	12, // 37: pb.PaxosNode.CatchupRequest:output_type -> pb.CatchupMessage
-	9,  // 38: pb.PaxosNode.GetCheckpoint:output_type -> pb.Checkpoint
-	18, // 39: pb.PaxosNode.PrintLog:output_type -> google.protobuf.Empty
-	18, // 40: pb.PaxosNode.PrintDB:output_type -> google.protobuf.Empty
-	18, // 41: pb.PaxosNode.PrintStatus:output_type -> google.protobuf.Empty
-	18, // 42: pb.PaxosNode.PrintView:output_type -> google.protobuf.Empty
-	29, // [29:43] is the sub-list for method output_type
-	15, // [15:29] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	15, // 0: pb.PrepareMessage.b:type_name -> pb.BallotNumber
+	15, // 1: pb.AckMessage.b:type_name -> pb.BallotNumber
+	6,  // 2: pb.AckMessage.acceptLog:type_name -> pb.AcceptedMessage
+	15, // 3: pb.AcceptMessage.b:type_name -> pb.BallotNumber
+	0,  // 4: pb.AcceptMessage.phase:type_name -> pb.PhaseType
+	16, // 5: pb.AcceptMessage.message:type_name -> pb.TransactionRequest
+	15, // 6: pb.AcceptedMessage.b:type_name -> pb.BallotNumber
+	0,  // 7: pb.AcceptedMessage.phase:type_name -> pb.PhaseType
+	16, // 8: pb.AcceptedMessage.message:type_name -> pb.TransactionRequest
+	15, // 9: pb.CommitMessage.b:type_name -> pb.BallotNumber
+	0,  // 10: pb.CommitMessage.phase:type_name -> pb.PhaseType
+	16, // 11: pb.CommitMessage.message:type_name -> pb.TransactionRequest
+	14, // 12: pb.Checkpoint.snapshot:type_name -> pb.Checkpoint.SnapshotEntry
+	15, // 13: pb.NewViewMessage.b:type_name -> pb.BallotNumber
+	5,  // 14: pb.NewViewMessage.acceptLog:type_name -> pb.AcceptMessage
+	15, // 15: pb.CatchupMessage.b:type_name -> pb.BallotNumber
+	10, // 16: pb.CatchupMessage.checkpoint:type_name -> pb.Checkpoint
+	7,  // 17: pb.CatchupMessage.commitLog:type_name -> pb.CommitMessage
+	3,  // 18: pb.PaxosNode.PrepareRequest:input_type -> pb.PrepareMessage
+	5,  // 19: pb.PaxosNode.AcceptRequest:input_type -> pb.AcceptMessage
+	7,  // 20: pb.PaxosNode.CommitRequest:input_type -> pb.CommitMessage
+	8,  // 21: pb.PaxosNode.CheckpointRequest:input_type -> pb.CheckpointMessage
+	11, // 22: pb.PaxosNode.NewViewRequest:input_type -> pb.NewViewMessage
+	12, // 23: pb.PaxosNode.CatchupRequest:input_type -> pb.CatchupRequestMessage
+	9,  // 24: pb.PaxosNode.GetCheckpoint:input_type -> pb.GetCheckpointMessage
+	17, // 25: pb.PaxosNode.PrintLog:input_type -> google.protobuf.Int64Value
+	17, // 26: pb.PaxosNode.PrintDB:input_type -> google.protobuf.Int64Value
+	1,  // 27: pb.PaxosNode.PrintStatus:input_type -> pb.StatusRequest
+	17, // 28: pb.PaxosNode.PrintView:input_type -> google.protobuf.Int64Value
+	4,  // 29: pb.PaxosNode.PrepareRequest:output_type -> pb.AckMessage
+	6,  // 30: pb.PaxosNode.AcceptRequest:output_type -> pb.AcceptedMessage
+	18, // 31: pb.PaxosNode.CommitRequest:output_type -> google.protobuf.Empty
+	18, // 32: pb.PaxosNode.CheckpointRequest:output_type -> google.protobuf.Empty
+	6,  // 33: pb.PaxosNode.NewViewRequest:output_type -> pb.AcceptedMessage
+	13, // 34: pb.PaxosNode.CatchupRequest:output_type -> pb.CatchupMessage
+	10, // 35: pb.PaxosNode.GetCheckpoint:output_type -> pb.Checkpoint
+	18, // 36: pb.PaxosNode.PrintLog:output_type -> google.protobuf.Empty
+	18, // 37: pb.PaxosNode.PrintDB:output_type -> google.protobuf.Empty
+	18, // 38: pb.PaxosNode.PrintStatus:output_type -> google.protobuf.Empty
+	18, // 39: pb.PaxosNode.PrintView:output_type -> google.protobuf.Empty
+	29, // [29:40] is the sub-list for method output_type
+	18, // [18:29] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_paxos_proto_init() }
@@ -918,13 +998,14 @@ func file_paxos_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_paxos_proto_rawDesc), len(file_paxos_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_paxos_proto_goTypes,
 		DependencyIndexes: file_paxos_proto_depIdxs,
+		EnumInfos:         file_paxos_proto_enumTypes,
 		MessageInfos:      file_paxos_proto_msgTypes,
 	}.Build()
 	File_paxos_proto = out.File

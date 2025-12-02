@@ -3,6 +3,7 @@ package models
 import (
 	"github.com/mavleo96/2pc-mavleo96/internal/config"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -12,9 +13,9 @@ type Node struct {
 	ClusterID   string  `yaml:"clusterid"`
 	Address     string  `yaml:"address"`
 	Accounts    []int64 `yaml:"accounts"`
+	BankClient  bankpb.BankNodeClient
 	PaxosClient paxospb.PaxosNodeClient
-	// BankClient  *bankpb.BankNodeClient
-	Close func() error
+	Close       func() error
 }
 
 // GetClusterMap creates a map of nodes from a map of node configurations
@@ -34,7 +35,7 @@ func GetClusterMap(nodeConfig map[string]*config.NodeEntry, accountConfig map[st
 		if err != nil {
 			return nil, err
 		}
-		// nodeBankClient := bankpb.NewBankNodeClient(conn)
+		nodeBankClient := bankpb.NewBankNodeClient(conn)
 		nodePaxosClient := paxospb.NewPaxosNodeClient(conn)
 
 		// Create node struct
@@ -42,10 +43,10 @@ func GetClusterMap(nodeConfig map[string]*config.NodeEntry, accountConfig map[st
 			ID:          id,
 			ClusterID:   clusterID,
 			Address:     nodeConfig.Address,
+			BankClient:  nodeBankClient,
 			PaxosClient: nodePaxosClient,
-			// BankClient:  nodeBankClient,
-			Accounts: utils.Range(accountConfig[clusterID].Start, accountConfig[clusterID].End+1),
-			Close:    func() error { return conn.Close() },
+			Accounts:    utils.Range(accountConfig[clusterID].Start, accountConfig[clusterID].End+1),
+			Close:       func() error { return conn.Close() },
 		}
 	}
 	return clusterMap, nil

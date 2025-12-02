@@ -11,6 +11,7 @@ import (
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -21,6 +22,7 @@ const _ = grpc.SupportPackageIsVersion7
 const (
 	BankNode_TransferRequest_FullMethodName = "/pb.BankNode/TransferRequest"
 	BankNode_ReadOnlyRequest_FullMethodName = "/pb.BankNode/ReadOnlyRequest"
+	BankNode_ForwardRequest_FullMethodName  = "/pb.BankNode/ForwardRequest"
 )
 
 // BankNodeClient is the client API for BankNode service.
@@ -29,6 +31,7 @@ const (
 type BankNodeClient interface {
 	TransferRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*TransactionResponse, error)
 	ReadOnlyRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*TransactionResponse, error)
+	ForwardRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type bankNodeClient struct {
@@ -57,12 +60,22 @@ func (c *bankNodeClient) ReadOnlyRequest(ctx context.Context, in *TransactionReq
 	return out, nil
 }
 
+func (c *bankNodeClient) ForwardRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, BankNode_ForwardRequest_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // BankNodeServer is the server API for BankNode service.
 // All implementations must embed UnimplementedBankNodeServer
 // for forward compatibility
 type BankNodeServer interface {
 	TransferRequest(context.Context, *TransactionRequest) (*TransactionResponse, error)
 	ReadOnlyRequest(context.Context, *TransactionRequest) (*TransactionResponse, error)
+	ForwardRequest(context.Context, *TransactionRequest) (*emptypb.Empty, error)
 	mustEmbedUnimplementedBankNodeServer()
 }
 
@@ -75,6 +88,9 @@ func (UnimplementedBankNodeServer) TransferRequest(context.Context, *Transaction
 }
 func (UnimplementedBankNodeServer) ReadOnlyRequest(context.Context, *TransactionRequest) (*TransactionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ReadOnlyRequest not implemented")
+}
+func (UnimplementedBankNodeServer) ForwardRequest(context.Context, *TransactionRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ForwardRequest not implemented")
 }
 func (UnimplementedBankNodeServer) mustEmbedUnimplementedBankNodeServer() {}
 
@@ -125,6 +141,24 @@ func _BankNode_ReadOnlyRequest_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BankNode_ForwardRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransactionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).ForwardRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_ForwardRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).ForwardRequest(ctx, req.(*TransactionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // BankNode_ServiceDesc is the grpc.ServiceDesc for BankNode service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -139,6 +173,10 @@ var BankNode_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReadOnlyRequest",
 			Handler:    _BankNode_ReadOnlyRequest_Handler,
+		},
+		{
+			MethodName: "ForwardRequest",
+			Handler:    _BankNode_ForwardRequest_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -16,6 +16,7 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/paxos"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
@@ -154,13 +155,10 @@ func CreateServer(ctx context.Context, selfNode *models.Node, clusterPeerNodes m
 
 	grpcServer := grpc.NewServer()
 
-	node := paxos.CreatePaxosServer(selfNode.ID, clusterPeerNodes, db)
-	log.Infof("[Main] Created paxos server with cluster peer nodes: %v", clusterPeerNodes)
-	paxospb.RegisterPaxosNodeServer(grpcServer, node)
-
-	// node := bank.NewBankServer(selfNode, clusterPeerNodes, bankDB)
-	// log.Infof("[Main] Created bank server with cluster peer nodes: %v", clusterPeerNodes)
-	// bankpb.RegisterBankNodeServer(grpcServer, node)
+	node := bank.NewBankServer(selfNode, clusterPeerNodes, db)
+	log.Infof("[Main] Created bank server with cluster peer nodes: %v", clusterPeerNodes)
+	bankpb.RegisterBankNodeServer(grpcServer, node)
+	paxospb.RegisterPaxosNodeServer(grpcServer, node.PaxosServer)
 
 	// Start server (it will stop when ctx is cancelled)
 	go node.Start(ctx)
@@ -168,7 +166,7 @@ func CreateServer(ctx context.Context, selfNode *models.Node, clusterPeerNodes m
 	return &ServerData{
 		grpcServer: grpcServer,
 		db:         db,
-		bankNode:   nil,
-		paxosNode:  node,
+		bankNode:   node,
+		paxosNode:  nil,
 	}, nil
 }

@@ -4,11 +4,14 @@ package pb;
 
 option go_package = "github.com/mavleo96/2pc-mavleo96/pb/bank;bankpb";
 
+import "google/protobuf/empty.proto";
 import "common.proto";
 
 service BankNode {
     rpc TransferRequest (TransactionRequest) returns (TransactionResponse);
     rpc ReadOnlyRequest (TransactionRequest) returns (TransactionResponse);
+
+    rpc ForwardRequest (TransactionRequest) returns (google.protobuf.Empty);
 }
 
 // ---------- TransactionResponse ----------
