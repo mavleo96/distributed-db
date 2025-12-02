@@ -16,12 +16,25 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	// Get current ballot number
 	currentBallotNumber := p.phaseManager.GetBallotNumber()
 
+	// Acquire locks for the request
+	if !p.executor.AcquireLocks(req) {
+		log.Warnf("[Proposer] Locks: Failed to acquire locks for request %s", utils.LoggingString(req))
+		return errors.New("locks not acquired")
+	}
+	log.Infof("[Proposer] Locks: Acquired locks for request %s", utils.LoggingString(req))
+
 	// Assign a sequence number and create a record if it doesn't exist
 	sequenceNum := p.stateLog.AssignSequenceNumberAndCreateRecord(currentBallotNumber, req)
 	log.Infof("[Proposer] Assigned sequence number %d for request %s", sequenceNum, utils.LoggingString(req))
 
 	if p.stateLog.GetPendingCount() > 0 {
 		p.phaseManager.Timer.StartIfNotRunning()
+	}
+
+	// Release locks for the request if already executed
+	if p.stateLog.IsExecuted(sequenceNum) {
+		p.executor.ReleaseLocks(req)
+		log.Infof("[Proposer] Locks: Released locks for request since it is already executed %s", utils.LoggingString(req))
 	}
 
 	// Note: We are accepting the request even if the timer is expired; but this maybe handled in transfer.go where this function is called

@@ -5,6 +5,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/database"
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 )
 
 // Executor represents the executor for the Paxos server
@@ -108,6 +109,16 @@ func (e *Executor) GetCheckpoint(sequenceNum int64) *CheckpointObject {
 // PurgeCheckpointBelow purges the checkpoint below a given sequence number
 func (e *Executor) PurgeCheckpointBelow(sequenceNum int64) {
 	e.checkpointStore.PurgeCheckpointBelow(sequenceNum)
+}
+
+// AcquireLocks acquires locks for a given request
+func (e *Executor) AcquireLocks(req *bankpb.TransactionRequest) bool {
+	return e.db.AcquireLocks(req)
+}
+
+// ReleaseLocks releases locks for a given request
+func (e *Executor) ReleaseLocks(req *bankpb.TransactionRequest) {
+	e.db.ReleaseLocks(req)
 }
 
 // Builder and Reset methods

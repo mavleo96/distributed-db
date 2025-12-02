@@ -1,27 +1,35 @@
 package database
 
 import (
-	"errors"
-	"strconv"
+	"sync"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	"go.etcd.io/bbolt"
 )
 
+// Database represents the database
 type Database struct {
+	mu sync.Mutex
 	db *bbolt.DB
+	lm *LockManager
 }
 
-// InitDB initializes the database with "balances" bucket and adds accounts
-// for the given account IDs, setting their initial balance.
-func (d *Database) InitDB(dbPath string, accountIDs []int64, initBalance int64) (err error) {
+// Init initializes the database and the lock manager.
+func (d *Database) Init(dbPath string, accountIDs []int64, initBalance int64) error {
+	// Create locks for each account
+	d.lm = CreateLockManager()
+	d.lm.InitLocks(accountIDs)
+
+	// Open the database
 	boltDB, err := bbolt.Open(dbPath, 0600, nil)
 	if err != nil {
 		return err
 	}
 	d.db = boltDB
 
-	return d.db.Update(func(tx *bbolt.Tx) error {
+	// Update the database
+	err = d.db.Update(func(tx *bbolt.Tx) error {
 		// Create the "balances" bucket
 		_, err := tx.CreateBucket([]byte("balances"))
 		if err != nil {
@@ -32,146 +40,42 @@ func (d *Database) InitDB(dbPath string, accountIDs []int64, initBalance int64) 
 		// Add each account with an initial balance
 		b := tx.Bucket([]byte("balances"))
 		for _, id := range accountIDs {
-			idStr := strconv.FormatInt(id, 10)
-			if err := b.Put([]byte(idStr), []byte(strconv.FormatInt(initBalance, 10))); err != nil {
+			if err = b.Put(utils.Int64ToBytes(id), utils.Int64ToBytes(initBalance)); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-}
-
-// ResetDB resets the database by setting the initial balance for all accounts to the given value.
-func (d *Database) ResetDB(initBalance int64) (err error) {
-	return d.db.Update(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
-		}
-		return b.ForEach(func(k, _ []byte) error {
-			return b.Put([]byte(string(k)), []byte(strconv.FormatInt(initBalance, 10)))
-		})
-	})
-}
-
-// UpdateDB processes a transaction by updating the balances of the sender and receiver.
-// It returns true if the transaction was successful, or false if the sender had insufficient funds.
-func (d *Database) UpdateDB(t *bankpb.Transaction) (bool, error) {
-	var success bool
-	err := d.db.Update(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-
-		sender := strconv.FormatInt(t.Sender, 10)
-		receiver := strconv.FormatInt(t.Receiver, 10)
-
-		// Retrieve sender and receiver balances
-		senderBalBytes := b.Get([]byte(sender))
-		if senderBalBytes == nil {
-			success = false
-			return nil
-		}
-
-		receiverBalBytes := b.Get([]byte(receiver))
-		if receiverBalBytes == nil {
-			success = false
-			return nil
-		}
-		senderBal, err := strconv.Atoi(string(senderBalBytes))
-		if err != nil {
-			return err
-		}
-		receiverBal, err := strconv.Atoi(string(receiverBalBytes))
-		if err != nil {
-			return err
-		}
-
-		// Check if amount is valid and sender has sufficient balance
-		amount := int(t.Amount)
-		if amount <= 0 {
-			success = false
-			return nil
-		}
-		if senderBal < amount {
-			success = false
-			return nil
-		}
-
-		// Update balances
-		err = b.Put([]byte(sender), []byte(strconv.Itoa(senderBal-amount)))
-		if err != nil {
-			return err
-		}
-		err = b.Put([]byte(receiver), []byte(strconv.Itoa(receiverBal+amount)))
-		if err != nil {
-			return err
-		}
-		success = true
-		return nil
-	})
-	return success, err
-}
-
-// GetBalance retrieves the balance of the given account.
-func (d *Database) GetBalance(accountID int64) (int64, error) {
-	var balance int64
-	err := d.db.View(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
-		}
-		accountStr := strconv.FormatInt(accountID, 10)
-		balanceBytes := b.Get([]byte(accountStr))
-		if balanceBytes == nil {
-			return errors.New("account not found")
-		}
-		val, err := strconv.ParseInt(string(balanceBytes), 10, 64)
-		if err != nil {
-			return err
-		}
-		balance = val
-		return nil
-	})
-	return balance, err
-}
-
-// SetBalance sets the balance of the given account.
-func (d *Database) SetBalance(accountID int64, balance int64) error {
-	accountStr := strconv.FormatInt(accountID, 10)
-	return d.db.Update(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
-		}
-		return b.Put([]byte(accountStr), []byte(strconv.FormatInt(balance, 10)))
-	})
-}
-
-// GetDBState gets the current state of the database.
-func (d *Database) GetDBState() (map[int64]int64, error) {
-	dbState := make(map[int64]int64)
-
-	err := d.db.View(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
-		}
-		return b.ForEach(func(k, v []byte) error {
-			val, err := strconv.ParseInt(string(v), 10, 64)
-			if err != nil {
-				return err
-			}
-			id, err := strconv.ParseInt(string(k), 10, 64)
-			if err != nil {
-				return err
-			}
-			dbState[id] = val
-			return nil
-		})
-	})
-	return dbState, err
+	return err
 }
 
 // Close closes the database
 func (d *Database) Close() error {
 	return d.db.Close()
+}
+
+// Methods to expose to server
+
+func (d *Database) AcquireLocks(req *bankpb.TransactionRequest) bool {
+	return d.lm.AcquireLocks(req)
+}
+
+func (d *Database) ReleaseLocks(req *bankpb.TransactionRequest) {
+	d.lm.ReleaseLocks(req)
+}
+
+// Builder methods
+
+// CreateDatabase creates a new database.
+func CreateDatabase(dbPath string, accountIDs []int64, initBalance int64) (*Database, error) {
+	db := &Database{
+		mu: sync.Mutex{},
+		db: nil,
+		lm: nil,
+	}
+	err := db.Init(dbPath, accountIDs, initBalance)
+	if err != nil {
+		return nil, err
+	}
+	return db, nil
 }

@@ -32,6 +32,17 @@ func (a *Acceptor) AcceptRequestHandler(acceptMessage *paxospb.AcceptMessage) (*
 		a.phaseManager.Timer.StartIfNotRunning()
 	}
 
+	// Acquire locks for the request if not executed
+	if !a.stateLog.IsExecuted(acceptMessage.SequenceNum) {
+		if !a.executor.AcquireLocks(acceptMessage.Message) {
+			log.Warnf("[Acceptor] Locks: Failed to acquire locks for request %s", utils.LoggingString(acceptMessage.Message))
+			return nil, errors.New("locks not acquired")
+		}
+		log.Infof("[Acceptor] Locks: Acquired locks for request %s", utils.LoggingString(acceptMessage.Message))
+	} else {
+		log.Infof("[Acceptor] Locks: Locks not needed to acquire for request %s since it is already executed", utils.LoggingString(acceptMessage.Message))
+	}
+
 	// Update record state
 	a.stateLog.SetAccepted(acceptMessage.SequenceNum)
 	log.Infof("[Acceptor] Accepted %s", utils.LoggingString(acceptMessage))
@@ -64,6 +75,17 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 	a.stateLog.CreateRecordIfNotExists(commitMessage.B, commitMessage.SequenceNum, commitMessage.Message)
 	if a.stateLog.GetPendingCount() > 0 {
 		a.phaseManager.Timer.StartIfNotRunning()
+	}
+
+	// Acquire locks for the request if not executed
+	if !a.stateLog.IsExecuted(commitMessage.SequenceNum) {
+		if !a.executor.AcquireLocks(commitMessage.Message) {
+			log.Warnf("[Acceptor] Locks: Failed to acquire locks for request %s", utils.LoggingString(commitMessage.Message))
+			return nil, errors.New("locks not acquired")
+		}
+		log.Infof("[Acceptor] Locks: Acquired locks for request %s", utils.LoggingString(commitMessage.Message))
+	} else {
+		log.Infof("[Acceptor] Locks: Locks not needed to acquire for request %s since it is already executed", utils.LoggingString(commitMessage.Message))
 	}
 
 	// Update record state

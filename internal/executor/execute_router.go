@@ -49,10 +49,12 @@ executeLoop:
 				var err error
 				if request.Transaction.Type != "null" {
 					var success bool
-					success, err = e.db.UpdateDB(request.Transaction)
+					t := request.Transaction
+					success, err = e.db.UpdateTransaction(t.Sender, t.Receiver, t.Amount)
 					if err != nil {
 						log.Warn(err)
 					}
+					e.db.ReleaseLocks(request)
 					result = utils.BoolToInt64(success)
 				}
 

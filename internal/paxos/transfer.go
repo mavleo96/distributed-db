@@ -95,12 +95,11 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 	result, executed := s.dedupTable.GetResult(req.Sender, req.Timestamp)
 	if executed {
 		response := &bankpb.TransactionResponse{
-			// B:         currentBallotNumber,
+			B: currentBallotNumber,
+			// NodeID:    s.ID,
 			Timestamp: req.Timestamp,
 			Sender:    req.Sender,
-			NodeID:    s.ID,
-			// Result:    utils.Int64ToBool(result),
-			Result: result,
+			Result:    result,
 		}
 		// Logger: Add sent transaction response
 		s.logger.AddSentTransactionResponse(response)
@@ -130,12 +129,11 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 	// timestamp, result = s.dedupTable.GetLastResult(req.Sender)
 	result, _ = s.dedupTable.GetResult(req.Sender, req.Timestamp)
 	response := &bankpb.TransactionResponse{
-		// B:         currentBallotNumber,
+		B: currentBallotNumber,
+		// NodeID:    s.ID,
 		Timestamp: req.Timestamp,
 		Sender:    req.Sender,
-		NodeID:    s.ID,
-		// Result:    utils.Int64ToBool(result),
-		Result: result,
+		Result:    result,
 	}
 
 	// // Release locks

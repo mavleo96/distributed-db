@@ -121,7 +121,7 @@ func (s *PaxosServer) SendGetCheckpointRequest(sequenceNum int64) (*paxospb.Chec
 	checkpoint, ok := <-responseChan
 	if !ok {
 		log.Warnf("[SendGetCheckpointRequest] Failed to get checkpoint")
-		return nil, status.Errorf(codes.Unavailable, "failed to get checkpoint from leader")
+		return nil, status.Errorf(codes.Unavailable, "failed to get checkpoint from any node")
 	}
 
 	// Logger: Add received get checkpoint message
