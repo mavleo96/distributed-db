@@ -32,8 +32,17 @@ message TransactionRequest {
 // ---------- Transaction ----------
 
 message Transaction {
-    string type = 1;
+    Type type = 1;
     int64 sender = 2;
     int64 receiver = 3;
     int64 amount = 4;
+}
+
+// ---------- Type Parameter ----------
+
+enum Type {
+    TYPE_NULL = 0;
+    TYPE_NOOP = 1;
+    TYPE_READ = 2;
+    TYPE_SEND = 3;
 }

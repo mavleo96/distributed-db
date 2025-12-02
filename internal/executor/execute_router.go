@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -47,7 +48,8 @@ executeLoop:
 				request := e.stateLog.GetRequest(i)
 				var result int64
 				var err error
-				if request.Transaction.Type != "null" {
+				switch request.Transaction.Type {
+				case bankpb.Type_TYPE_SEND:
 					var success bool
 					t := request.Transaction
 					success, err = e.db.UpdateTransaction(t.Sender, t.Receiver, t.Amount)
@@ -56,6 +58,12 @@ executeLoop:
 					}
 					e.db.ReleaseLocks(request)
 					result = utils.BoolToInt64(success)
+				case bankpb.Type_TYPE_NOOP:
+					log.Warnf("[Executor] Sequence number %d is noop", i)
+					result = 0
+				default:
+					log.Fatalf("[Executor] Unknown transaction type: %s", request.Transaction.Type)
+					result = -1
 				}
 
 				// Add to executed log

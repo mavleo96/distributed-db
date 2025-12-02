@@ -154,7 +154,7 @@ func CreateServer(ctx context.Context, selfNode *models.Node, clusterPeerNodes m
 
 	grpcServer := grpc.NewServer()
 
-	node := paxos.CreatePaxosServer(selfNode, clusterPeerNodes, db)
+	node := paxos.CreatePaxosServer(selfNode.ID, clusterPeerNodes, db)
 	log.Infof("[Main] Created paxos server with cluster peer nodes: %v", clusterPeerNodes)
 	paxospb.RegisterPaxosNodeServer(grpcServer, node)
 

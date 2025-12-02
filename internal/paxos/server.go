@@ -14,7 +14,7 @@ import (
 
 // PaxosServer represents the Paxos server node
 type PaxosServer struct {
-	*models.Node
+	id         string
 	config     *PaxosConfig
 	stateLog   *statelog.StateLog
 	dedupTable *statelog.DedupTable
@@ -46,23 +46,23 @@ func (s *PaxosServer) Start(ctx context.Context) {
 }
 
 // CreatePaxosServer creates a new PaxosServer instance
-func CreatePaxosServer(selfNode *models.Node, peerNodes map[string]*models.Node, bankDB *database.Database) *PaxosServer {
+func CreatePaxosServer(id string, peerNodes map[string]*models.Node, bankDB *database.Database) *PaxosServer {
 
 	paxosConfig := CreatePaxosConfig(int64(len(peerNodes)+1), K)
-	stateLog := statelog.CreateStateLog(selfNode.ID)
+	stateLog := statelog.CreateStateLog(id)
 	dedupTable := statelog.CreateDedupTable()
 
 	paxosTimer := timer.CreateSimpleTimer(minBackupTimeout, maxBackupTimeout)
 
 	logger := CreateLogger()
-	phaseManager := CreatePhaseManager(selfNode.ID, paxosTimer, stateLog)
+	phaseManager := CreatePhaseManager(id, paxosTimer, stateLog)
 	executorInstance := executor.CreateExecutor(stateLog, dedupTable, K, bankDB)
-	checkpointer := CreateCheckpointManager(selfNode.ID, stateLog, paxosConfig, peerNodes, executorInstance, logger)
-	proposer := CreateProposer(selfNode.ID, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, logger, executorInstance)
-	acceptor := CreateAcceptor(selfNode.ID, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, executorInstance)
+	checkpointer := CreateCheckpointManager(id, stateLog, paxosConfig, peerNodes, executorInstance, logger)
+	proposer := CreateProposer(id, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, logger, executorInstance)
+	acceptor := CreateAcceptor(id, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, executorInstance)
 
 	server := PaxosServer{
-		Node:         selfNode,
+		id:           id,
 		config:       paxosConfig,
 		stateLog:     stateLog,
 		dedupTable:   dedupTable,

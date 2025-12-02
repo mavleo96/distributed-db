@@ -24,7 +24,7 @@ func (s *PaxosServer) ReconfigureNode(ctx context.Context, status *wrapperspb.Bo
 		s.config.Alive = false
 		s.phaseManager.Timer.StopIfRunning()
 	}
-	log.Warnf("Node %s status changed to %v", s.ID, s.config.Alive)
+	log.Warnf("Node %s status changed to %v", s.id, s.config.Alive)
 	return &emptypb.Empty{}, nil
 }
 
@@ -36,7 +36,7 @@ func (s *PaxosServer) KillLeader(ctx context.Context, in *emptypb.Empty) (*empty
 	s.config.Alive = false
 	s.phaseManager.CancelProposerCtx()
 	s.phaseManager.Timer.StopIfRunning()
-	log.Warnf("Node %s status changed to %v", s.ID, s.config.Alive)
+	log.Warnf("Node %s status changed to %v", s.id, s.config.Alive)
 	return &emptypb.Empty{}, nil
 }
 

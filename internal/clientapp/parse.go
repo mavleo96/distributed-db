@@ -99,7 +99,7 @@ func parseTransactionString(s string) (bankpb.Transaction, error) {
 
 	if len(p) == 1 {
 		return bankpb.Transaction{
-			Type:   "read",
+			Type:   bankpb.Type_TYPE_READ,
 			Sender: sender,
 		}, nil
 	}
@@ -115,7 +115,7 @@ func parseTransactionString(s string) (bankpb.Transaction, error) {
 	}
 
 	return bankpb.Transaction{
-		Type:     "send",
+		Type:     bankpb.Type_TYPE_SEND,
 		Sender:   sender,
 		Receiver: receiver,
 		Amount:   amount,

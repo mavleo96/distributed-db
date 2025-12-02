@@ -13,8 +13,8 @@ import (
 var EmptyTransactionResponse = &bankpb.TransactionResponse{}
 
 // NoOperation is the request returned when no operation is needed
-var NullTransaction = &bankpb.Transaction{Type: "null"}
-var NoOperationRequest = &bankpb.TransactionRequest{Transaction: NullTransaction}
+var NoOpTransaction = &bankpb.Transaction{Type: bankpb.Type_TYPE_NOOP}
+var NoOperationRequest = &bankpb.TransactionRequest{Transaction: NoOpTransaction}
 
 // Message Utilities
 

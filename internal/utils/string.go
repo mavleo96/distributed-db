@@ -201,8 +201,14 @@ func ballotNumberString(x *pb.BallotNumber) string {
 }
 
 func transactionString(x *bankpb.Transaction) string {
-	if x == nil {
-		return "(nil)"
+	switch x.Type {
+	case bankpb.Type_TYPE_SEND:
+		return fmt.Sprintf("(%d, %d, %d)", x.Sender, x.Receiver, x.Amount)
+	case bankpb.Type_TYPE_READ:
+		return fmt.Sprintf("(%d)", x.Sender)
+	case bankpb.Type_TYPE_NOOP:
+		return "(noop)"
+	default:
+		return "(unknown)"
 	}
-	return fmt.Sprintf("(%d, %d, %d)", x.Sender, x.Receiver, x.Amount)
 }

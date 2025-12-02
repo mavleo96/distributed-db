@@ -40,6 +40,9 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	// Note: We are accepting the request even if the timer is expired; but this maybe handled in transfer.go where this function is called
 	select {
 	case <-p.phaseManager.GetProposerCtx().Done():
+		// Release locks for the request
+		p.executor.ReleaseLocks(req)
+		log.Infof("[Proposer] Locks: Released locks for request since proposer context is cancelled %s", utils.LoggingString(req))
 		return errors.New("not leader/proposer")
 	default:
 	}

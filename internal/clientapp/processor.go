@@ -40,7 +40,7 @@ retryLoop:
 				defer wg.Done()
 				var response *bankpb.TransactionResponse
 				var err error
-				if request.Transaction.Type == "send" {
+				if request.Transaction.Type == bankpb.Type_TYPE_SEND {
 					response, err = node.PaxosClient.TransferRequest(context.Background(), request)
 				} else {
 					// response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
@@ -64,7 +64,7 @@ retryLoop:
 					defer wg.Done()
 					var response *bankpb.TransactionResponse
 					var err error
-					if request.Transaction.Type == "send" {
+					if request.Transaction.Type == bankpb.Type_TYPE_SEND {
 						response, err = node.PaxosClient.TransferRequest(context.Background(), request)
 					} else {
 						// response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)

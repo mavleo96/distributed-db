@@ -15,7 +15,7 @@ import (
 // TransferRequest is the main function that rpc server calls to handle the transaction request
 func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.TransactionRequest) (*bankpb.TransactionResponse, error) {
 	if !s.config.Alive {
-		log.Warnf("Node %s is not alive", s.ID)
+		log.Warnf("Node %s is not alive", s.id)
 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 	}
 
@@ -47,7 +47,7 @@ func (s *PaxosServer) TransferRequest(ctx context.Context, req *bankpb.Transacti
 	log.Infof("[TransferRequest] Request %s to be processed with current ballot number: %s", utils.LoggingString(req), utils.LoggingString(currentBallotNumber))
 
 	// Forward request if not leader
-	if currentBallotNumber.NodeID != s.ID {
+	if currentBallotNumber.NodeID != s.id {
 		// Check dedup table
 		// timestamp, _ := s.dedupTable.GetLastResult(req.Sender)
 		_, executed := s.dedupTable.GetResult(req.Sender, req.Timestamp)

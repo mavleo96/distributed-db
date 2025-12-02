@@ -22,6 +22,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type Type int32
+
+const (
+	Type_TYPE_NULL Type = 0
+	Type_TYPE_NOOP Type = 1
+	Type_TYPE_READ Type = 2
+	Type_TYPE_SEND Type = 3
+)
+
+// Enum value maps for Type.
+var (
+	Type_name = map[int32]string{
+		0: "TYPE_NULL",
+		1: "TYPE_NOOP",
+		2: "TYPE_READ",
+		3: "TYPE_SEND",
+	}
+	Type_value = map[string]int32{
+		"TYPE_NULL": 0,
+		"TYPE_NOOP": 1,
+		"TYPE_READ": 2,
+		"TYPE_SEND": 3,
+	}
+)
+
+func (x Type) Enum() *Type {
+	p := new(Type)
+	*p = x
+	return p
+}
+
+func (x Type) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Type) Descriptor() protoreflect.EnumDescriptor {
+	return file_bank_proto_enumTypes[0].Descriptor()
+}
+
+func (Type) Type() protoreflect.EnumType {
+	return &file_bank_proto_enumTypes[0]
+}
+
+func (x Type) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Type.Descriptor instead.
+func (Type) EnumDescriptor() ([]byte, []int) {
+	return file_bank_proto_rawDescGZIP(), []int{0}
+}
+
 type TransactionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	B     *common.BallotNumber   `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
@@ -153,7 +205,7 @@ func (x *TransactionRequest) GetSender() int64 {
 
 type Transaction struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	Type          Type                   `protobuf:"varint,1,opt,name=type,proto3,enum=pb.Type" json:"type,omitempty"`
 	Sender        int64                  `protobuf:"varint,2,opt,name=sender,proto3" json:"sender,omitempty"`
 	Receiver      int64                  `protobuf:"varint,3,opt,name=receiver,proto3" json:"receiver,omitempty"`
 	Amount        int64                  `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
@@ -191,11 +243,11 @@ func (*Transaction) Descriptor() ([]byte, []int) {
 	return file_bank_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *Transaction) GetType() string {
+func (x *Transaction) GetType() Type {
 	if x != nil {
 		return x.Type
 	}
-	return ""
+	return Type_TYPE_NULL
 }
 
 func (x *Transaction) GetSender() int64 {
@@ -233,12 +285,17 @@ const file_bank_proto_rawDesc = "" +
 	"\x12TransactionRequest\x121\n" +
 	"\vtransaction\x18\x01 \x01(\v2\x0f.pb.TransactionR\vtransaction\x12\x1c\n" +
 	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x16\n" +
-	"\x06sender\x18\x03 \x01(\x03R\x06sender\"m\n" +
-	"\vTransaction\x12\x12\n" +
-	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +
+	"\x06sender\x18\x03 \x01(\x03R\x06sender\"w\n" +
+	"\vTransaction\x12\x1c\n" +
+	"\x04type\x18\x01 \x01(\x0e2\b.pb.TypeR\x04type\x12\x16\n" +
 	"\x06sender\x18\x02 \x01(\x03R\x06sender\x12\x1a\n" +
 	"\breceiver\x18\x03 \x01(\x03R\breceiver\x12\x16\n" +
-	"\x06amount\x18\x04 \x01(\x03R\x06amount2\x92\x01\n" +
+	"\x06amount\x18\x04 \x01(\x03R\x06amount*B\n" +
+	"\x04Type\x12\r\n" +
+	"\tTYPE_NULL\x10\x00\x12\r\n" +
+	"\tTYPE_NOOP\x10\x01\x12\r\n" +
+	"\tTYPE_READ\x10\x02\x12\r\n" +
+	"\tTYPE_SEND\x10\x032\x92\x01\n" +
 	"\bBankNode\x12B\n" +
 	"\x0fTransferRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12B\n" +
 	"\x0fReadOnlyRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponseB1Z/github.com/mavleo96/2pc-mavleo96/pb/bank;bankpbb\x06proto3"
@@ -255,25 +312,28 @@ func file_bank_proto_rawDescGZIP() []byte {
 	return file_bank_proto_rawDescData
 }
 
+var file_bank_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_bank_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_bank_proto_goTypes = []any{
-	(*TransactionResponse)(nil), // 0: pb.TransactionResponse
-	(*TransactionRequest)(nil),  // 1: pb.TransactionRequest
-	(*Transaction)(nil),         // 2: pb.Transaction
-	(*common.BallotNumber)(nil), // 3: pb.BallotNumber
+	(Type)(0),                   // 0: pb.Type
+	(*TransactionResponse)(nil), // 1: pb.TransactionResponse
+	(*TransactionRequest)(nil),  // 2: pb.TransactionRequest
+	(*Transaction)(nil),         // 3: pb.Transaction
+	(*common.BallotNumber)(nil), // 4: pb.BallotNumber
 }
 var file_bank_proto_depIdxs = []int32{
-	3, // 0: pb.TransactionResponse.b:type_name -> pb.BallotNumber
-	2, // 1: pb.TransactionRequest.transaction:type_name -> pb.Transaction
-	1, // 2: pb.BankNode.TransferRequest:input_type -> pb.TransactionRequest
-	1, // 3: pb.BankNode.ReadOnlyRequest:input_type -> pb.TransactionRequest
-	0, // 4: pb.BankNode.TransferRequest:output_type -> pb.TransactionResponse
-	0, // 5: pb.BankNode.ReadOnlyRequest:output_type -> pb.TransactionResponse
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	4, // 0: pb.TransactionResponse.b:type_name -> pb.BallotNumber
+	3, // 1: pb.TransactionRequest.transaction:type_name -> pb.Transaction
+	0, // 2: pb.Transaction.type:type_name -> pb.Type
+	2, // 3: pb.BankNode.TransferRequest:input_type -> pb.TransactionRequest
+	2, // 4: pb.BankNode.ReadOnlyRequest:input_type -> pb.TransactionRequest
+	1, // 5: pb.BankNode.TransferRequest:output_type -> pb.TransactionResponse
+	1, // 6: pb.BankNode.ReadOnlyRequest:output_type -> pb.TransactionResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_bank_proto_init() }
@@ -286,13 +346,14 @@ func file_bank_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bank_proto_rawDesc), len(file_bank_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_bank_proto_goTypes,
 		DependencyIndexes: file_bank_proto_depIdxs,
+		EnumInfos:         file_bank_proto_enumTypes,
 		MessageInfos:      file_bank_proto_msgTypes,
 	}.Build()
 	File_bank_proto = out.File

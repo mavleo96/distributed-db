@@ -53,7 +53,7 @@ func (s *PaxosServer) InitiateCatchupHandler() {
 
 // SendCatchUpRequest sends a catch up request to the leader
 func (s *PaxosServer) SendCatchUpRequest(sequenceNum int64) (*paxospb.CatchupMessage, error) {
-	catchupRequest := &paxospb.CatchupRequestMessage{NodeID: s.ID, SequenceNum: sequenceNum}
+	catchupRequest := &paxospb.CatchupRequestMessage{NodeID: s.id, SequenceNum: sequenceNum}
 
 	// Logger: Add sent catchup request message
 	s.logger.AddSentCatchupRequestMessage(catchupRequest)
@@ -93,7 +93,7 @@ func (s *PaxosServer) SendCatchUpRequest(sequenceNum int64) (*paxospb.CatchupMes
 
 // SendGetCheckpointRequest multicasts a request to get missing checkpoints
 func (s *PaxosServer) SendGetCheckpointRequest(sequenceNum int64) (*paxospb.Checkpoint, error) {
-	getCheckpointRequest := &paxospb.GetCheckpointMessage{SequenceNum: sequenceNum, NodeID: s.ID}
+	getCheckpointRequest := &paxospb.GetCheckpointMessage{SequenceNum: sequenceNum, NodeID: s.id}
 
 	// Logger: Add sent get checkpoint request message
 	s.logger.AddSentGetCheckpointMessage(getCheckpointRequest)
