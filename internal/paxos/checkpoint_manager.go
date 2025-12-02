@@ -3,7 +3,6 @@ package paxos
 import (
 	"sync"
 
-	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
@@ -14,7 +13,6 @@ type CheckpointManager struct {
 	id       string
 	stateLog *statelog.StateLog
 	config   *PaxosConfig
-	peers    models.NodeMap
 
 	// Component
 	executor ExecutorInterface
@@ -22,6 +20,9 @@ type CheckpointManager struct {
 
 	// checkpoints
 	checkpointMessageLog map[int64]*paxospb.CheckpointMessage
+
+	// Function pointers
+	sendGetCheckpointRequest func(sequenceNum int64) (*paxospb.Checkpoint, error)
 }
 
 // AddCheckpointMessage adds a checkpoint message for a given sequence number
@@ -57,13 +58,12 @@ func (c *CheckpointManager) Reset() {
 }
 
 // CreateCheckpointManager creates a new check point manager
-func CreateCheckpointManager(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers models.NodeMap, executor ExecutorInterface, logger *Logger) *CheckpointManager {
+func CreateCheckpointManager(id string, stateLog *statelog.StateLog, config *PaxosConfig, executor ExecutorInterface, logger *Logger) *CheckpointManager {
 	return &CheckpointManager{
 		mutex:                sync.RWMutex{},
 		id:                   id,
 		stateLog:             stateLog,
 		config:               config,
-		peers:                peers,
 		executor:             executor,
 		logger:               logger,
 		checkpointMessageLog: make(map[int64]*paxospb.CheckpointMessage, 5),

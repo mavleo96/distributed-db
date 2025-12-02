@@ -1,6 +1,8 @@
 package paxos
 
 import (
+	"context"
+
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
@@ -20,8 +22,16 @@ type Proposer struct {
 	phaseManager *PhaseManager
 	executor     ExecutorInterface
 
+	// Server context
+	serverCtx context.Context
+
 	// Function pointers
 	sendGetCheckpointRequest func(sequenceNum int64) (*paxospb.Checkpoint, error)
+}
+
+// SetServerCtx sets the server context
+func (p *Proposer) SetServerCtx(ctx context.Context) {
+	p.serverCtx = ctx
 }
 
 // Reset resets the proposer

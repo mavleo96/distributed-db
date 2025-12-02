@@ -1,7 +1,6 @@
 package paxos
 
 import (
-	"context"
 	"io"
 	"sync"
 
@@ -12,7 +11,7 @@ import (
 )
 
 // SendPrepareMessage sends a prepare request to all peers and sends the ack message to the response channel
-func (p *Proposer) SendPrepareMessage(prepareMessage *paxospb.PrepareMessage, responseCh chan *paxospb.AckMessage) {
+func (p *Proposer) SendPrepareMessage(prepareMessage *paxospb.PrepareMessage, responseCh chan<- *paxospb.AckMessage) {
 	// Logger: Add sent prepare message
 	p.logger.AddSentPrepareMessage(prepareMessage)
 
@@ -23,7 +22,7 @@ func (p *Proposer) SendPrepareMessage(prepareMessage *paxospb.PrepareMessage, re
 		wg.Add(1)
 		go func(peer *models.Node) {
 			defer wg.Done()
-			ackMessage, err := peer.PaxosClient.PrepareRequest(context.Background(), prepareMessage)
+			ackMessage, err := peer.PaxosClient.PrepareRequest(p.serverCtx, prepareMessage)
 			if err != nil || ackMessage == nil {
 				log.Warnf("[SendPrepareMessage] Failed to send prepare message to peer %s: %v", peer.ID, err)
 				return
@@ -51,7 +50,7 @@ func (p *Proposer) SendNewViewMessage(newViewMessage *paxospb.NewViewMessage, re
 		wg.Add(1)
 		go func(peer *models.Node) {
 			defer wg.Done()
-			stream, err := peer.PaxosClient.NewViewRequest(context.Background(), newViewMessage)
+			stream, err := peer.PaxosClient.NewViewRequest(p.serverCtx, newViewMessage)
 			if err != nil {
 				log.Warnf("[SendNewViewMessage] Failed to send new view message to peer %s: %v", peer.ID, err)
 				return
@@ -91,7 +90,7 @@ func (p *Proposer) SendAcceptMessage(acceptMessage *paxospb.AcceptMessage, respo
 		wg.Add(1)
 		go func(peer *models.Node) {
 			defer wg.Done()
-			resp, err := peer.PaxosClient.AcceptRequest(context.Background(), acceptMessage)
+			resp, err := peer.PaxosClient.AcceptRequest(p.serverCtx, acceptMessage)
 			if err != nil {
 				log.Warnf("[SendAcceptMessage] Failed to send accept message to peer %s: %v", peer.ID, err)
 				responseCh <- false
@@ -117,7 +116,7 @@ func (p *Proposer) BroadcastCommitMessage(commitMessage *paxospb.CommitMessage) 
 	log.Infof("[BroadcastCommitMessage] Broadcasting commit request %s", utils.LoggingString(commitMessage.Message))
 	for _, peer := range p.peers {
 		go func(peer *models.Node) {
-			_, err := peer.PaxosClient.CommitRequest(context.Background(), commitMessage)
+			_, err := peer.PaxosClient.CommitRequest(p.serverCtx, commitMessage)
 			if err != nil {
 				log.Warnf("[BroadcastCommitMessage] Failed to send commit message to peer %s: %v", peer.ID, err)
 				return
@@ -144,7 +143,7 @@ func (p *Proposer) SendCheckpointMessage(sequenceNum int64, digest []byte) {
 	log.Infof("[SendCheckpointMessage] Sending checkpoint message for sequence number %d to all peers", sequenceNum)
 	for _, peer := range p.peers {
 		go func(peer *models.Node) {
-			_, err := peer.PaxosClient.CheckpointRequest(context.Background(), checkpointMessage)
+			_, err := peer.PaxosClient.CheckpointRequest(p.serverCtx, checkpointMessage)
 			if err != nil {
 				log.Warnf("[SendCheckpointMessage] Failed to send checkpoint message to peer %s: %v", peer.ID, err)
 				return

@@ -14,16 +14,18 @@ import (
 
 // PhaseManager is the manager for the phases of the paxos algorithm
 type PhaseManager struct {
-	mutex sync.RWMutex
-	id    string
+	mutex  sync.RWMutex
+	id     string
+	config *PaxosConfig
 
 	// Leader state
 	b      *cpb.BallotNumber
 	leader string
 
 	// Components
-	Timer    *timer.SimpleTimer
-	stateLog *statelog.StateLog
+	Timer        *timer.SimpleTimer
+	stateLog     *statelog.StateLog
+	checkpointer *CheckpointManager
 
 	// Timer context
 	// Note: this context is owned by phase manager and not the timer
@@ -43,7 +45,8 @@ type PhaseManager struct {
 	initiateElectionCh   chan InitiateElectionRequest
 
 	// Function pointers
-	initiatePrepareHandler func(ballotNumber *cpb.BallotNumber) bool
+	sendPrepareMessage func(prepareMessage *paxospb.PrepareMessage, responseCh chan<- *paxospb.AckMessage)
+	runNewViewPhase    func(ballotNumber *cpb.BallotNumber, checkpointSequenceNum int64, acceptMessages []*paxospb.AcceptMessage)
 }
 
 // InitiateElectionRequest is the request to initiate election
@@ -203,15 +206,17 @@ func (pm *PhaseManager) Reset() {
 }
 
 // CreatePhaseManager creates a new phase manager instance
-func CreatePhaseManager(id string, timer *timer.SimpleTimer, stateLog *statelog.StateLog) *PhaseManager {
+func CreatePhaseManager(id string, timer *timer.SimpleTimer, stateLog *statelog.StateLog, config *PaxosConfig, checkpointer *CheckpointManager) *PhaseManager {
 	// The phase manager is created in expired state; the node that receives first transaction initiates the election
 	pm := &PhaseManager{
 		mutex:                sync.RWMutex{},
 		id:                   id,
+		config:               config,
 		b:                    &cpb.BallotNumber{N: 0, NodeID: "n0"},
 		leader:               "",
 		Timer:                timer,
 		stateLog:             stateLog,
+		checkpointer:         checkpointer,
 		prepareMessageLog:    make([]*PrepareMessageEntry, 0),
 		sendPrepareMessageCh: make(chan *PrepareMessageEntry, 10),
 		initiateElectionCh:   make(chan InitiateElectionRequest, 10),

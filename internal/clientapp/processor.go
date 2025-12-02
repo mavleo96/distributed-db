@@ -8,7 +8,6 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
-	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 )
 
 const (
@@ -40,17 +39,7 @@ retryLoop:
 				defer wg.Done()
 				var response *bankpb.TransactionResponse
 				var err error
-				if request.Transaction.Type == bankpb.Type_TYPE_SEND {
-					response, err = node.BankClient.TransferRequest(context.Background(), request)
-				} else {
-					// response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
-					response, err = &bankpb.TransactionResponse{
-						B:         &cpb.BallotNumber{N: 0, NodeID: "n0"},
-						Timestamp: request.Timestamp,
-						Sender:    request.Sender,
-						Result:    10000,
-					}, nil
-				}
+				response, err = node.BankClient.TransferRequest(context.Background(), request)
 				if err != nil {
 					// log.Errorf("Error sending request to leader node: %v", err)
 					return
@@ -64,17 +53,7 @@ retryLoop:
 					defer wg.Done()
 					var response *bankpb.TransactionResponse
 					var err error
-					if request.Transaction.Type == bankpb.Type_TYPE_SEND {
-						response, err = node.BankClient.TransferRequest(context.Background(), request)
-					} else {
-						// response, err = node.PaxosClient.ReadOnlyRequest(context.Background(), request)
-						response, err = &bankpb.TransactionResponse{
-							B:         &cpb.BallotNumber{N: 0, NodeID: "n0"},
-							Timestamp: request.Timestamp,
-							Sender:    request.Sender,
-							Result:    10000,
-						}, nil
-					}
+					response, err = node.BankClient.TransferRequest(context.Background(), request)
 					if err != nil {
 						// log.Errorf("Error sending request to node: %v", err)
 						return

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
@@ -91,23 +90,22 @@ func (pm *PhaseManager) PrepareRequestHandler(prepareMessage *paxospb.PrepareMes
 	}, nil
 }
 
-// TODO: Improve design later
 // InitiatePrepareHandler initiates the prepare phase
-func (p *Proposer) InitiatePrepareHandler(ballotNumber *cpb.BallotNumber) bool {
+func (pm *PhaseManager) InitiatePrepareHandler(ballotNumber *cpb.BallotNumber) bool {
 	// Create prepare message
 	prepareMessage := &paxospb.PrepareMessage{B: ballotNumber}
 
 	// Multicast prepare message to all peers
-	responseCh := make(chan *paxospb.AckMessage, len(p.peers))
-	go p.SendPrepareMessage(prepareMessage, responseCh)
+	responseCh := make(chan *paxospb.AckMessage, pm.config.N-1)
+	go pm.sendPrepareMessage(prepareMessage, responseCh)
 
 	// Wait for response and return true if all responses are true
 	accepted := int64(1)
 	// Create ack message entry
 	ackMessageEntry := &paxospb.AckMessage{
 		B:           ballotNumber,
-		SequenceNum: p.stateLog.GetLastCheckpointedSequenceNum(),
-		AcceptLog:   p.stateLog.GetAcceptedLog(),
+		SequenceNum: pm.stateLog.GetLastCheckpointedSequenceNum(),
+		AcceptLog:   pm.stateLog.GetAcceptedLog(),
 	}
 	ackMessages := make([]*paxospb.AckMessage, 0)
 	ackMessages = append(ackMessages, ackMessageEntry)
@@ -116,17 +114,17 @@ collectLoop:
 		select {
 		case <-time.After(prepareTimeout):
 			log.Warnf("[InitiatePrepareHandler] Timer context done for ballot number %s at %d", utils.LoggingString(ballotNumber), time.Now().UnixMilli())
-			p.phaseManager.CancelTimerCtx()
+			pm.CancelTimerCtx()
 			return false
 		case ackMessage, ok := <-responseCh:
 			if !ok {
 				log.Warnf("[InitiatePrepareHandler] Response channel closed for ballot number %s", utils.LoggingString(ballotNumber))
-				p.phaseManager.CancelTimerCtx()
+				pm.CancelTimerCtx()
 				return false
 			}
 			ackMessages = append(ackMessages, ackMessage)
 			accepted++
-			if accepted >= p.config.F+1 {
+			if accepted >= pm.config.F+1 {
 				log.Infof("[InitiatePrepareHandler] Accepted quorum for ballot number %s", utils.LoggingString(ballotNumber))
 				break collectLoop
 			}
@@ -137,38 +135,23 @@ collectLoop:
 	checkpointSequenceNum, acceptMessages := aggregateAckMessages(ballotNumber, ackMessages)
 
 	// Handle checkpoint
-	if checkpointSequenceNum > p.stateLog.GetLastCheckpointedSequenceNum() {
-		// Check if checkpoint is available
-		checkpoint := p.executor.GetCheckpoint(checkpointSequenceNum)
-		if checkpoint == nil {
-			log.Warnf("[InitiatePrepareHandler] Checkpoint for sequence number %d is not available", checkpointSequenceNum)
-			checkpoint, err := p.sendGetCheckpointRequest(checkpointSequenceNum)
-			if err != nil {
-				log.Warnf("[InitiatePrepareHandler] Failed to get checkpoint for sequence number %d: %v", checkpointSequenceNum, err)
-				return false
-			}
-			p.executor.AddCheckpoint(checkpointSequenceNum, checkpoint.Snapshot)
-		}
-		signalCh := make(chan struct{}, 1)
-		checkpointInstallRequest := executor.CheckpointInstallRequest{
-			SequenceNum: checkpointSequenceNum,
-			SignalCh:    signalCh,
-		}
-		p.executor.GetInstallCheckpointChannel() <- checkpointInstallRequest
-		<-signalCh
-		p.checkpointer.Purge(checkpointSequenceNum)
+	installed, err := pm.checkpointer.InstallCheckpointHandler(checkpointSequenceNum)
+	if err != nil {
+		log.Warnf("[InitiatePrepareHandler] Failed to install checkpoint for sequence number %d: %v", checkpointSequenceNum, err)
+		return false
 	}
+	log.Infof("[InitiatePrepareHandler] Checkpoint was installed (installed: %t) for sequence number %d", installed, checkpointSequenceNum)
 
 	// Update state with new accept messages
 	for _, acceptMessage := range acceptMessages {
-		p.stateLog.CreateRecordIfNotExists(ballotNumber, acceptMessage.SequenceNum, acceptMessage.Message)
-		p.stateLog.SetAccepted(acceptMessage.SequenceNum)
+		pm.stateLog.CreateRecordIfNotExists(ballotNumber, acceptMessage.SequenceNum, acceptMessage.Message)
+		pm.stateLog.SetAccepted(acceptMessage.SequenceNum)
 	}
 	// Set leader and reset proposer contexts
-	p.phaseManager.SetLeader(p.id)
-	p.phaseManager.ResetProposerCtx()
+	pm.SetLeader(pm.id)
+	pm.ResetProposerCtx()
 
-	go p.RunNewViewPhase(ballotNumber, checkpointSequenceNum, acceptMessages)
+	go pm.runNewViewPhase(ballotNumber, checkpointSequenceNum, acceptMessages)
 	log.Infof("[InitiatePrepareHandler] New leader with promised ballot number %s at %d", utils.LoggingString(ballotNumber), time.Now().UnixMilli())
 	return true
 }

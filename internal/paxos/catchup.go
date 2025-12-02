@@ -1,7 +1,6 @@
 package paxos
 
 import (
-	"context"
 	"sync"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/executor"
@@ -59,13 +58,13 @@ func (s *PaxosServer) SendCatchUpRequest(sequenceNum int64) (*paxospb.CatchupMes
 	s.logger.AddSentCatchupRequestMessage(catchupRequest)
 
 	// Multicast catch up request to all peers except self
-	responseChan := make(chan *paxospb.CatchupMessage, len(s.peers))
+	responseChan := make(chan *paxospb.CatchupMessage, s.config.N-1)
 	wg := sync.WaitGroup{}
 	for _, peer := range s.peers {
 		wg.Add(1)
 		go func(peer *models.Node) {
 			defer wg.Done()
-			catchupMessage, err := peer.PaxosClient.CatchupRequest(context.Background(), catchupRequest)
+			catchupMessage, err := peer.PaxosClient.CatchupRequest(s.serverCtx, catchupRequest)
 			if err != nil || catchupMessage == nil {
 				return
 			}
@@ -99,13 +98,13 @@ func (s *PaxosServer) SendGetCheckpointRequest(sequenceNum int64) (*paxospb.Chec
 	s.logger.AddSentGetCheckpointMessage(getCheckpointRequest)
 
 	// Multicast get checkpoint request to all peers
-	responseChan := make(chan *paxospb.Checkpoint, len(s.peers))
+	responseChan := make(chan *paxospb.Checkpoint, s.config.N-1)
 	wg := sync.WaitGroup{}
 	for _, peer := range s.peers {
 		wg.Add(1)
 		go func(peer *models.Node) {
 			defer wg.Done()
-			checkpoint, err := peer.PaxosClient.GetCheckpoint(context.Background(), getCheckpointRequest)
+			checkpoint, err := peer.PaxosClient.GetCheckpoint(s.serverCtx, getCheckpointRequest)
 			if err != nil || checkpoint == nil {
 				return
 			}

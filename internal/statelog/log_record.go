@@ -13,6 +13,7 @@ type logRecord struct {
 	accepted    bool
 	committed   bool
 	executed    bool
+	// phase       paxospb.PhaseType
 }
 
 // statusString returns the status string for a given log record
@@ -42,5 +43,6 @@ func createLogRecord(ballotNumber *cpb.BallotNumber, sequenceNumber int64, reque
 		accepted:    false,
 		committed:   false,
 		executed:    false,
+		// phase:       phase,
 	}
 }

@@ -96,6 +96,6 @@ func (pm *PhaseManager) leaderElectionHandler(expiredTime time.Time) (bool, bool
 	pm.SetBallotNumber(newBallotNumber)
 	pm.ResetTimerCtx()
 
-	elected := pm.initiatePrepareHandler(newBallotNumber)
+	elected := pm.InitiatePrepareHandler(newBallotNumber)
 	return false, elected
 }

@@ -58,6 +58,14 @@ executeLoop:
 					}
 					e.db.ReleaseLocks(request)
 					result = utils.BoolToInt64(success)
+				case bankpb.Type_TYPE_READ:
+					var balance int64
+					balance, err = e.db.GetBalance(request.Sender)
+					if err != nil {
+						log.Warn(err)
+					}
+					result = balance
+					e.db.ReleaseLocks(request)
 				case bankpb.Type_TYPE_NOOP:
 					log.Warnf("[Executor] Sequence number %d is noop", i)
 					result = 0
@@ -121,6 +129,7 @@ executeLoop:
 				}
 			}
 			e.db.ReleaseAllLocks()
+			// TODO: need to clear write ahead log
 			log.Infof("[Executor] Installed checkpoint for sequence number %d", checkpointInstallRequest.SequenceNum)
 
 			// Update state

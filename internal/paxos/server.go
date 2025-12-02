@@ -33,14 +33,22 @@ type PaxosServer struct {
 	phaseManager *PhaseManager
 
 	// Wait group for the server
-	wg sync.WaitGroup
+	wg        sync.WaitGroup
+	serverCtx context.Context
 
 	// UnimplementedPaxosNodeServer is the server interface for the PaxosNode service
 	paxospb.UnimplementedPaxosNodeServer
 }
 
+// SetServerCtx sets the server context
+func (s *PaxosServer) SetServerCtx(ctx context.Context) {
+	s.serverCtx = ctx
+}
+
 // Start starts the paxos server
 func (s *PaxosServer) Start(ctx context.Context) {
+	s.SetServerCtx(ctx)
+	s.proposer.SetServerCtx(ctx)
 	s.wg.Go(func() { s.executor.ExecuteRouter(ctx) })
 	s.wg.Go(func() { s.phaseManager.PhaseTimeoutRoutine(ctx) })
 
@@ -114,11 +122,11 @@ func CreatePaxosServer(selfNode *models.Node, peerNodes models.NodeMap, bankDB *
 	paxosTimer := timer.CreateSimpleTimer(minBackupTimeout, maxBackupTimeout)
 
 	logger := CreateLogger()
-	phaseManager := CreatePhaseManager(selfNode.ID, paxosTimer, stateLog)
 	executorInstance := executor.CreateExecutor(stateLog, dedupTable, K, bankDB)
-	checkpointer := CreateCheckpointManager(selfNode.ID, stateLog, paxosConfig, peerNodes, executorInstance, logger)
+	checkpointer := CreateCheckpointManager(selfNode.ID, stateLog, paxosConfig, executorInstance, logger)
+	phaseManager := CreatePhaseManager(selfNode.ID, paxosTimer, stateLog, paxosConfig, checkpointer)
 	proposer := CreateProposer(selfNode.ID, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, logger, executorInstance)
-	acceptor := CreateAcceptor(selfNode.ID, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, executorInstance)
+	acceptor := CreateAcceptor(selfNode.ID, stateLog, paxosConfig, phaseManager, checkpointer, executorInstance)
 
 	server := PaxosServer{
 		id:           selfNode.ID,
@@ -135,8 +143,10 @@ func CreatePaxosServer(selfNode *models.Node, peerNodes models.NodeMap, bankDB *
 		wg:           sync.WaitGroup{},
 	}
 
-	phaseManager.initiatePrepareHandler = proposer.InitiatePrepareHandler
+	phaseManager.sendPrepareMessage = proposer.SendPrepareMessage
+	phaseManager.runNewViewPhase = proposer.RunNewViewPhase
 	proposer.sendGetCheckpointRequest = server.SendGetCheckpointRequest
+	checkpointer.sendGetCheckpointRequest = server.SendGetCheckpointRequest
 
 	return &server
 }

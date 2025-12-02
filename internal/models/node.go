@@ -5,6 +5,7 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
+	twopcpb "github.com/mavleo96/2pc-mavleo96/pb/twopc"
 )
 
 // Node represents a node in the distributed system
@@ -14,6 +15,7 @@ type Node struct {
 	Address     string `yaml:"address"`
 	BankClient  bankpb.BankNodeClient
 	PaxosClient paxospb.PaxosNodeClient
+	TwoPCClient twopcpb.TwoPCNodeClient
 	Close       func() error
 }
 
@@ -39,6 +41,7 @@ func GetClusterMap(nodeConfig map[string]*config.NodeEntry, accountConfig map[st
 		}
 		nodeBankClient := bankpb.NewBankNodeClient(conn)
 		nodePaxosClient := paxospb.NewPaxosNodeClient(conn)
+		nodeTwoPCClient := twopcpb.NewTwoPCNodeClient(conn)
 
 		// Create node struct
 		peerNodeMap[id] = &Node{
@@ -47,7 +50,7 @@ func GetClusterMap(nodeConfig map[string]*config.NodeEntry, accountConfig map[st
 			Address:     nodeConfig.Address,
 			BankClient:  nodeBankClient,
 			PaxosClient: nodePaxosClient,
-			Accounts:    utils.Range(accountConfig[clusterID].Start, accountConfig[clusterID].End+1),
+			TwoPCClient: nodeTwoPCClient,
 			Close:       func() error { return conn.Close() },
 		}
 	}

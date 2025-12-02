@@ -1,0 +1,46 @@
+syntax="proto3";
+
+package pb;
+
+import "bank.proto";
+
+option go_package = "github.com/mavleo96/2pc-mavleo96/pb/twopc;twopcpb";
+
+service TwoPCNode {
+    rpc PreparePhaseRequest (TwoPCPrepareMessage) returns (TwoPCPrepareResponse);
+    rpc CommitPhaseRequest (TwoPCCommitMessage) returns (TwoPCAckMessage);
+}
+
+// ---------- Prepare Phase ----------
+
+message TwoPCPrepareMessage {
+    Transaction transaction = 1;
+    TransactionRequest message = 2;
+}
+
+message TwoPCPrepareResponse {
+    ResponseType response = 1;
+    Transaction transaction = 2;
+    TransactionRequest message = 3;
+}
+
+// ---------- Commit Phase ----------
+
+message TwoPCCommitMessage {
+    ResponseType response = 1;
+    Transaction transaction = 2;
+    TransactionRequest message = 3;
+}
+
+message TwoPCAckMessage {
+    string nodeID = 1;
+}
+
+// ---------- Response Parameter ----------
+
+enum ResponseType {
+    RESP_NULL = 0;
+    RESP_PREPARED = 1;
+    RESP_ABORT = 2;
+    RESP_COMMIT = 3;
+}

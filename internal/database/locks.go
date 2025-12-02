@@ -6,6 +6,7 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/crypto"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	log "github.com/sirupsen/logrus"
 )
 
 type lockManager struct {
@@ -33,7 +34,10 @@ func (lm *lockManager) acquireLocks(req *bankpb.TransactionRequest) bool {
 	}
 
 	t := req.Transaction
-	accountIDs := []int64{t.Sender, t.Receiver}
+	accountIDs := []int64{t.Sender}
+	if t.Receiver != 0 {
+		accountIDs = append(accountIDs, t.Receiver)
+	}
 	for i, id := range accountIDs {
 		if !lm.locks[id].TryLock() {
 			for j := range i {
@@ -43,6 +47,7 @@ func (lm *lockManager) acquireLocks(req *bankpb.TransactionRequest) bool {
 		}
 	}
 	lm.activeLocks[hash] = accountIDs
+	log.Infof("[LockManager] Acquired locks for transaction %s: %v", hash, accountIDs)
 	return true
 }
 
@@ -55,6 +60,7 @@ func (lm *lockManager) releaseLocks(req *bankpb.TransactionRequest) {
 		for _, id := range lm.activeLocks[hash] {
 			lm.locks[id].Unlock()
 		}
+		log.Infof("[LockManager] Released locks for transaction %s: %v", hash, lm.activeLocks[hash])
 		delete(lm.activeLocks, hash)
 	}
 }

@@ -100,7 +100,7 @@ func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *cpb.BallotNum
 	}
 
 	// Multicast accept request to all peers
-	responseCh := make(chan bool, len(p.peers))
+	responseCh := make(chan bool, p.config.N-1)
 	go p.SendAcceptMessage(acceptMessage, responseCh)
 
 	// Wait for responses and check if quorum of accepts is reached

@@ -2,6 +2,7 @@ package bank
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/paxos"
@@ -112,8 +113,18 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 	// 	return paxos.EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "old timestamp")
 	// }
 
+	// Identify if intracluster or intercluster request
+	isIntracluster, _, err := s.findTransactionType(req.Transaction)
+	if err != nil {
+		return EmptyTransactionResponse, status.Error(codes.FailedPrecondition, err.Error())
+	}
+	if !isIntracluster {
+		log.Fatalf("[TransferRequest] Intercluster request: %s", utils.LoggingString(req))
+		return EmptyTransactionResponse, status.Errorf(codes.FailedPrecondition, "intercluster request")
+	}
+
 	// Handle transaction request
-	err := s.PaxosServer.HandleTransactionRequest(req)
+	err = s.PaxosServer.HandleTransactionRequest(req)
 	if err != nil {
 		return EmptyTransactionResponse, status.Error(codes.FailedPrecondition, err.Error())
 	}
@@ -159,5 +170,28 @@ func (s *BankServer) ForwardToLeader(leader string, req *bankpb.TransactionReque
 
 	// Forward request to leader
 	log.Infof("[ForwardToLeader] Forwarding request %s to leader %s", utils.LoggingString(req), leader)
-	s.clusterPeerNodes[leader].BankClient.ForwardRequest(context.Background(), req)
+	s.peers[leader].BankClient.ForwardRequest(context.Background(), req)
+}
+
+// findTransactionType finds the type of transaction and the cluster of the receiver
+// Returns: (isIntracluster, receiverCluster, error)
+func (s *BankServer) findTransactionType(t *bankpb.Transaction) (bool, string, error) {
+	// Check if sender is in my shard
+	if !slices.Contains(s.shardMap[s.ClusterID], t.Sender) {
+		return false, "", status.Errorf(codes.FailedPrecondition, "send account not available in this cluster")
+	}
+
+	// Check which cluster the receiver is in
+	receiverClusterID := s.ClusterID
+	for clusterID, accounts := range s.shardMap {
+		if slices.Contains(accounts, t.Receiver) {
+			receiverClusterID = clusterID
+			break
+		}
+	}
+
+	if receiverClusterID == s.ClusterID {
+		return true, receiverClusterID, nil
+	}
+	return false, receiverClusterID, nil
 }

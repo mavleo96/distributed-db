@@ -57,6 +57,7 @@ func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *cpb.BallotN
 	if utils.Max(utils.Keys(s.log)) != 0 {
 		sequenceNum = utils.Max(utils.Keys(s.log)) + 1
 	}
+	// s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request, phase)
 	s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request)
 
 	return sequenceNum
@@ -68,6 +69,7 @@ func (s *StateLog) CreateRecordIfNotExists(ballotNumber *cpb.BallotNumber, seque
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if _, exists := s.log[sequenceNum]; !exists {
+		// s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request, phase)
 		s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request)
 	}
 	// if ballotNumberIsHigher(s.log[sequenceNum].b, ballotNumber) {
@@ -134,6 +136,18 @@ func (s *StateLog) SetRequest(sequenceNum int64, request *bankpb.TransactionRequ
 	}
 	record.request = request
 }
+
+// // GetPhase returns the phase for a given sequence number
+// func (s *StateLog) GetPhase(sequenceNum int64) paxospb.PhaseType {
+// 	s.mutex.RLock()
+// 	defer s.mutex.RUnlock()
+// 	record, exists := s.log[sequenceNum]
+// 	if !exists {
+// 		// TODO: possible bug here sequence number is not assigned yet
+// 		return paxospb.PhaseType_PHASE_NULL
+// 	}
+// 	return record.phase
+// }
 
 // IsAccepted returns true if the transaction is accepted
 func (s *StateLog) IsAccepted(sequenceNum int64) bool {

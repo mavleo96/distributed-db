@@ -3,7 +3,6 @@ package paxos
 import (
 	"context"
 
-	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
@@ -91,28 +90,12 @@ func (s *PaxosServer) NewViewRequest(req *paxospb.NewViewMessage, stream paxospb
 	}
 
 	// Handle checkpoint
-	checkpointSequenceNum := req.SequenceNum
-	if checkpointSequenceNum > s.stateLog.GetLastCheckpointedSequenceNum() {
-		// Check if checkpoint is available
-		checkpoint := s.executor.GetCheckpoint(checkpointSequenceNum)
-		if checkpoint == nil {
-			log.Warnf("[InitiatePrepareHandler] Checkpoint for sequence number %d is not available", checkpointSequenceNum)
-			checkpoint, err := s.SendGetCheckpointRequest(checkpointSequenceNum)
-			if err != nil {
-				log.Warnf("[InitiatePrepareHandler] Failed to get checkpoint for sequence number %d: %v", checkpointSequenceNum, err)
-				return status.Error(codes.Aborted, err.Error())
-			}
-			s.executor.AddCheckpoint(checkpointSequenceNum, checkpoint.Snapshot)
-		}
-		signalCh := make(chan struct{}, 1)
-		checkpointInstallRequest := executor.CheckpointInstallRequest{
-			SequenceNum: checkpointSequenceNum,
-			SignalCh:    signalCh,
-		}
-		s.executor.GetInstallCheckpointChannel() <- checkpointInstallRequest
-		<-signalCh
-		s.checkpointer.Purge(checkpointSequenceNum)
+	installed, err := s.checkpointer.InstallCheckpointHandler(req.SequenceNum)
+	if err != nil {
+		log.Warnf("[NewViewRequest] Failed to install checkpoint for sequence number %d: %v", req.SequenceNum, err)
+		return status.Error(codes.Aborted, err.Error())
 	}
+	log.Infof("[NewViewRequest] Checkpoint was installed (installed: %t) for sequence number %d", installed, req.SequenceNum)
 
 	// Handle accept messages
 	for _, acceptMessage := range req.AcceptLog {

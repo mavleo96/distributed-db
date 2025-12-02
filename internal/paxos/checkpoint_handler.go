@@ -3,6 +3,7 @@ package paxos
 import (
 	"bytes"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 )
@@ -40,6 +41,32 @@ func (c *CheckpointManager) BackupTryCheckpointHandler(sequenceNum int64) {
 
 	// Purge the logs and checkpoints for the sequence number
 	c.Purge(sequenceNum)
+}
+
+// InstallCheckpointHandler installs the checkpoint for a given sequence number
+func (c *CheckpointManager) InstallCheckpointHandler(checkpointSequenceNum int64) (bool, error) {
+	if checkpointSequenceNum > c.stateLog.GetLastCheckpointedSequenceNum() {
+		// Check if checkpoint is available
+		checkpoint := c.executor.GetCheckpoint(checkpointSequenceNum)
+		if checkpoint == nil {
+			log.Warnf("[InstallCheckpointHandler] Checkpoint for sequence number %d is not available", checkpointSequenceNum)
+			checkpoint, err := c.sendGetCheckpointRequest(checkpointSequenceNum)
+			if err != nil {
+				log.Warnf("[InitiatePrepareHandler] Failed to get checkpoint for sequence number %d: %v", checkpointSequenceNum, err)
+				return false, err
+			}
+			c.executor.AddCheckpoint(checkpointSequenceNum, checkpoint.Snapshot)
+		}
+		signalCh := make(chan struct{}, 1)
+		checkpointInstallRequest := executor.CheckpointInstallRequest{
+			SequenceNum: checkpointSequenceNum,
+			SignalCh:    signalCh,
+		}
+		c.executor.GetInstallCheckpointChannel() <- checkpointInstallRequest
+		<-signalCh
+		c.Purge(checkpointSequenceNum)
+	}
+	return true, nil
 }
 
 // Purge purges the logs, checkpoints, and checkpoint messages for a given sequence number
