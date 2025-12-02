@@ -106,6 +106,8 @@ interactionLoop:
 			if testSetIndex == int64(len(testSets)) {
 				break interactionLoop
 			}
+			// Reconfigure nodes to active
+			clientapp.ReconfigureNodes(nodeMap, testSets[testSetIndex].Live)
 			testSetCh <- *testSets[testSetIndex]
 		case "print balance":
 			log.Infof("Print balance command received for test set %d", testSetIndex+1)

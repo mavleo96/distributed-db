@@ -17,22 +17,15 @@ import (
 
 // WorkerPool is a pool of workers that can be used to process data
 type WorkerPool struct {
-	mutex       sync.Mutex
-	workers     int64
-	workerChMap map[int64]chan any
-	signalCh    chan int64
-	activeCount int64
-	process     func(workerID int64, data any) (any, error)
-	wg          sync.WaitGroup
-	ctx         context.Context
-	cancel      context.CancelFunc
-}
-
-// GetWorkerCh returns the worker channel to send data to a given worker ID
-func (wp *WorkerPool) GetWorkerCh(workerID int64) chan<- any {
-	wp.mutex.Lock()
-	defer wp.mutex.Unlock()
-	return wp.workerChMap[workerID]
+	mutex         sync.Mutex
+	workers       int64
+	workerChMap   map[int64]chan any
+	signalCh      chan int64
+	activeWorkers map[int64]bool
+	process       func(workerID int64, data any) (any, error)
+	wg            sync.WaitGroup
+	ctx           context.Context
+	cancel        context.CancelFunc
 }
 
 // GetSignalCh returns the signal channel to receive signals from workers
@@ -46,44 +39,31 @@ func (wp *WorkerPool) GetSignalCh() <-chan int64 {
 func (wp *WorkerPool) GetActiveCount() int64 {
 	wp.mutex.Lock()
 	defer wp.mutex.Unlock()
-	return wp.activeCount
-}
-
-// IncrementActiveCount increments the active count
-func (wp *WorkerPool) IncrementActiveCount() {
-	wp.mutex.Lock()
-	defer wp.mutex.Unlock()
-	wp.activeCount++
-}
-
-// DecrementActiveCount decrements the active count
-func (wp *WorkerPool) DecrementActiveCount() {
-	wp.mutex.Lock()
-	defer wp.mutex.Unlock()
-	wp.activeCount--
-}
-
-// Work is a worker function that receives data from a worker channel and sends a signal to a signal channel
-func (wp *WorkerPool) Work(workerID int64) {
-	// Signal ready
-	wp.signalCh <- workerID
-
-	for {
-		select {
-		case <-wp.ctx.Done():
-			log.Infof("Worker %d: Context done. Exiting...", workerID)
-			return
-		case data := <-wp.workerChMap[workerID]:
-			wp.IncrementActiveCount()
-			response, err := wp.process(workerID, data)
-			if err != nil {
-				log.Errorf("Worker %d: Error: %s", workerID, err)
-			}
-			log.Infof("Worker %d: %s <- %s", workerID, utils.LoggingString(data.(*bankpb.Transaction)), utils.LoggingString(response.(*bankpb.TransactionResponse)))
-			wp.DecrementActiveCount()
-			wp.signalCh <- workerID
+	activeCount := int64(0)
+	for _, active := range wp.activeWorkers {
+		if active {
+			activeCount++
 		}
 	}
+	return activeCount
+}
+
+// AssignWork atomically finds an idle worker, marks it as active, and returns the worker channel.
+// Returns (workerID, channel, true) if successful, or (-1, nil, false) if no idle workers are available.
+// The worker won't be marked as idle until it receives work, completes it and sends signal to the coordinator.
+func (wp *WorkerPool) AssignWork() (int64, chan<- any, bool) {
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+
+	// Find an idle worker
+	for workerID, active := range wp.activeWorkers {
+		if !active {
+			// Atomically mark as active and return the channel
+			wp.activeWorkers[workerID] = true
+			return workerID, wp.workerChMap[workerID], true
+		}
+	}
+	return -1, nil, false
 }
 
 // Start starts the worker pool
@@ -94,7 +74,7 @@ func (wp *WorkerPool) Start() {
 	// Start workers
 	for i := range wp.workers {
 		log.Infof("WorkerPool: Starting worker %d...", i)
-		wp.wg.Go(func() { wp.Work(int64(i)) })
+		wp.wg.Go(func() { wp.work(int64(i)) })
 	}
 }
 
@@ -127,6 +107,38 @@ func (wp *WorkerPool) Close() {
 	log.Infof("WorkerPool: Worker pool closed")
 }
 
+// Internal functions
+
+// markAsIdle marks the worker as idle
+func (wp *WorkerPool) markAsIdle(workerID int64) {
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+	wp.activeWorkers[workerID] = false
+}
+
+// work is a worker function that receives data from a worker channel and sends a signal to a signal channel
+func (wp *WorkerPool) work(workerID int64) {
+	for {
+		select {
+		case <-wp.ctx.Done():
+			log.Infof("Worker %d: Context done. Exiting...", workerID)
+			return
+		case data := <-wp.workerChMap[workerID]:
+			response, err := wp.process(workerID, data)
+			if err != nil {
+				log.Errorf("Worker %d: Error: %s", workerID, err)
+			}
+			log.Infof("Worker %d: %s <- %s", workerID, utils.LoggingString(data.(*bankpb.Transaction)), utils.LoggingString(response.(*bankpb.TransactionResponse)))
+			wp.signalCh <- workerID
+			// Mark as idle AFTER sending signal to avoid blocking condition
+			// This ensures the worker is marked idle after sending signal to avoid blocking the coordinator
+			wp.markAsIdle(workerID)
+		}
+	}
+}
+
+// Builder functions
+
 // NewWorkerPool creates a new worker pool
 func NewWorkerPool(workers int64, process func(workerID int64, data any) (any, error)) *WorkerPool {
 	// Create a context for the worker pool
@@ -141,16 +153,22 @@ func NewWorkerPool(workers int64, process func(workerID int64, data any) (any, e
 	// Create a common signal channel for all workers; workers will send their worker ID when they complete a work
 	signalCh := make(chan int64)
 
+	// Create a map to track idle workers
+	activeWorkers := make(map[int64]bool)
+	for i := range workers {
+		activeWorkers[i] = false
+	}
+
 	// Create a new worker pool
 	return &WorkerPool{
-		mutex:       sync.Mutex{},
-		workers:     workers,
-		workerChMap: workerChMap,
-		signalCh:    signalCh,
-		activeCount: 0,
-		process:     process,
-		wg:          sync.WaitGroup{},
-		ctx:         ctx,
-		cancel:      cancel,
+		mutex:         sync.Mutex{},
+		workers:       workers,
+		workerChMap:   workerChMap,
+		signalCh:      signalCh,
+		activeWorkers: activeWorkers,
+		process:       process,
+		wg:            sync.WaitGroup{},
+		ctx:           ctx,
+		cancel:        cancel,
 	}
 }

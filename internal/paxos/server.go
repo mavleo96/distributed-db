@@ -85,6 +85,10 @@ func (s *PaxosServer) GetBallotNumber() *cpb.BallotNumber {
 	return s.phaseManager.GetBallotNumber()
 }
 
+func (s *PaxosServer) GetConfig() *PaxosConfig {
+	return s.config
+}
+
 // Builder and Reset methods
 
 // Reset resets the paxos server

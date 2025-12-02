@@ -75,12 +75,13 @@ func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNo
 
 	// Create a worker pool
 	workerPool := NewWorkerPool(workers, process)
+	workerPool.Start()
 	defer workerPool.Close()
 
 	// Initialize transaction list index and index
 	var testSet TestSet
-	var transactionListIndex int
-	var transactionIndex int
+	var currTransactionListIndex int
+	var currTransactionIndex int
 
 assignLoop:
 	for {
@@ -90,47 +91,75 @@ assignLoop:
 			return
 		case testSet = <-testSetCh:
 			log.Infof("Main: Test set %d started", testSet.SetNumber)
-			transactionListIndex = 0
-			transactionIndex = 0
-			workerPool.Start()
-		case workerID := <-workerPool.GetSignalCh():
-			// log.Infof("Main: Coordinator received signal from worker: %d", workerID)
+			currTransactionListIndex = 0
+			currTransactionIndex = 0
+			currTransactionList := testSet.TransactionsLists[currTransactionListIndex]
 
-			// If all transaction are assigned to workers, wait for all workers to complete
-			if transactionIndex == len(testSet.TransactionsLists[transactionListIndex]) {
+			// Send transactions to idle workers
+			for {
+				// If all transactions are assigned, go to assignLoop
+				if currTransactionIndex == len(currTransactionList) {
+					continue assignLoop
+				}
+				// Atomically find idle worker and get its channel
+				_, workerCh, ok := workerPool.AssignWork()
+				if !ok {
+					// No idle workers available
+					continue assignLoop
+				}
+				transaction := currTransactionList[currTransactionIndex]
+				// log.Infof("Main: Sending %d <- %s", workerID, transaction)
+				workerCh <- transaction
+				currTransactionIndex++
+			}
+
+		case <-workerPool.GetSignalCh():
+			// log.Infof("Main: Coordinator received signal from worker: %d", wid)
+			currTransactionList := testSet.TransactionsLists[currTransactionListIndex]
+
+			// If all transactions are assigned, go to assignLoop
+			if currTransactionIndex == len(currTransactionList) {
 				// Wait for all workers to complete
 				if workerPool.GetActiveCount() > 0 {
 					// log.Infof("Main: %d workers are still active", workerPool.GetActiveCount())
 					continue assignLoop
 				}
-				log.Info("Main: All workers completed")
+				// log.Info("Main: All workers completed")
 
-				// If all transaction lists are completed, stop the worker pool and wait for next test set
-				if transactionListIndex+1 == len(testSet.TransactionsLists) {
+				// If all transaction lists are completed, go to assignLoop and wait for next test set
+				if currTransactionListIndex+1 == len(testSet.TransactionsLists) {
 					log.Infof("Main: Test set %d completed", testSet.SetNumber)
-					workerPool.Stop()
 					continue assignLoop
 				}
 
-				// Perform override operation
-				overrideType := testSet.Overrides[transactionListIndex].OverrideType
-				overrideNode := testSet.Overrides[transactionListIndex].Node.ID
-				log.Infof("Main: Performing override operation: %s(%s)", overrideType, overrideNode)
+				// Perform Override Operation
+				override := testSet.Overrides[currTransactionListIndex]
+				log.Infof("Main: Performing override operation: %s(%s)", override.OverrideType, override.Node.ID)
 
 				// Increment transaction list index and reset transaction index
-				transactionListIndex++
-				transactionIndex = 0
+				currTransactionListIndex++
+				currTransactionIndex = 0
+				currTransactionList = testSet.TransactionsLists[currTransactionListIndex]
 			}
 
-			// Send transaction to worker
-			transactionList := testSet.TransactionsLists[transactionListIndex]
-			transaction := transactionList[transactionIndex]
-			// log.Infof("Main: Sending %d <- %s", workerID, transaction)
-			workerPool.GetWorkerCh(workerID) <- transaction
-
-			// Increment transaction index
-			transactionIndex++
+			// Send transactions to idle workers
+			for {
+				// If all transactions are assigned, go to assignLoop
+				if currTransactionIndex == len(currTransactionList) {
+					// log.Infof("Main: All transactions are assigned to workers")
+					continue assignLoop
+				}
+				// Atomically find idle worker and get its channel
+				_, workerCh, ok := workerPool.AssignWork()
+				if !ok {
+					// log.Infof("Main: No idle workers found")
+					continue assignLoop
+				}
+				transaction := currTransactionList[currTransactionIndex]
+				// log.Infof("Main: Sending %d <- %s", workerID, transaction)
+				workerCh <- transaction
+				currTransactionIndex++
+			}
 		}
 	}
-
 }

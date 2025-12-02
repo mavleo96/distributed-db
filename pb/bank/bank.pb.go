@@ -11,6 +11,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
+	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -277,7 +278,7 @@ var File_bank_proto protoreflect.FileDescriptor
 const file_bank_proto_rawDesc = "" +
 	"\n" +
 	"\n" +
-	"bank.proto\x12\x02pb\x1a\x1bgoogle/protobuf/empty.proto\x1a\fcommon.proto\"\x83\x01\n" +
+	"bank.proto\x12\x02pb\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1egoogle/protobuf/wrappers.proto\x1a\fcommon.proto\"\x83\x01\n" +
 	"\x13TransactionResponse\x12\x1e\n" +
 	"\x01b\x18\x01 \x01(\v2\x10.pb.BallotNumberR\x01b\x12\x1c\n" +
 	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x16\n" +
@@ -296,11 +297,11 @@ const file_bank_proto_rawDesc = "" +
 	"\tTYPE_NULL\x10\x00\x12\r\n" +
 	"\tTYPE_NOOP\x10\x01\x12\r\n" +
 	"\tTYPE_READ\x10\x02\x12\r\n" +
-	"\tTYPE_SEND\x10\x032\xd4\x01\n" +
+	"\tTYPE_SEND\x10\x032\xd7\x01\n" +
 	"\bBankNode\x12B\n" +
-	"\x0fTransferRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12B\n" +
-	"\x0fReadOnlyRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12@\n" +
-	"\x0eForwardRequest\x12\x16.pb.TransactionRequest\x1a\x16.google.protobuf.EmptyB1Z/github.com/mavleo96/2pc-mavleo96/pb/bank;bankpbb\x06proto3"
+	"\x0fTransferRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12@\n" +
+	"\x0eForwardRequest\x12\x16.pb.TransactionRequest\x1a\x16.google.protobuf.Empty\x12E\n" +
+	"\x0fReconfigureNode\x12\x1a.google.protobuf.BoolValue\x1a\x16.google.protobuf.EmptyB1Z/github.com/mavleo96/2pc-mavleo96/pb/bank;bankpbb\x06proto3"
 
 var (
 	file_bank_proto_rawDescOnce sync.Once
@@ -317,23 +318,24 @@ func file_bank_proto_rawDescGZIP() []byte {
 var file_bank_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_bank_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_bank_proto_goTypes = []any{
-	(Type)(0),                   // 0: pb.Type
-	(*TransactionResponse)(nil), // 1: pb.TransactionResponse
-	(*TransactionRequest)(nil),  // 2: pb.TransactionRequest
-	(*Transaction)(nil),         // 3: pb.Transaction
-	(*common.BallotNumber)(nil), // 4: pb.BallotNumber
-	(*emptypb.Empty)(nil),       // 5: google.protobuf.Empty
+	(Type)(0),                    // 0: pb.Type
+	(*TransactionResponse)(nil),  // 1: pb.TransactionResponse
+	(*TransactionRequest)(nil),   // 2: pb.TransactionRequest
+	(*Transaction)(nil),          // 3: pb.Transaction
+	(*common.BallotNumber)(nil),  // 4: pb.BallotNumber
+	(*wrapperspb.BoolValue)(nil), // 5: google.protobuf.BoolValue
+	(*emptypb.Empty)(nil),        // 6: google.protobuf.Empty
 }
 var file_bank_proto_depIdxs = []int32{
 	4, // 0: pb.TransactionResponse.b:type_name -> pb.BallotNumber
 	3, // 1: pb.TransactionRequest.transaction:type_name -> pb.Transaction
 	0, // 2: pb.Transaction.type:type_name -> pb.Type
 	2, // 3: pb.BankNode.TransferRequest:input_type -> pb.TransactionRequest
-	2, // 4: pb.BankNode.ReadOnlyRequest:input_type -> pb.TransactionRequest
-	2, // 5: pb.BankNode.ForwardRequest:input_type -> pb.TransactionRequest
+	2, // 4: pb.BankNode.ForwardRequest:input_type -> pb.TransactionRequest
+	5, // 5: pb.BankNode.ReconfigureNode:input_type -> google.protobuf.BoolValue
 	1, // 6: pb.BankNode.TransferRequest:output_type -> pb.TransactionResponse
-	1, // 7: pb.BankNode.ReadOnlyRequest:output_type -> pb.TransactionResponse
-	5, // 8: pb.BankNode.ForwardRequest:output_type -> google.protobuf.Empty
+	6, // 7: pb.BankNode.ForwardRequest:output_type -> google.protobuf.Empty
+	6, // 8: pb.BankNode.ReconfigureNode:output_type -> google.protobuf.Empty
 	6, // [6:9] is the sub-list for method output_type
 	3, // [3:6] is the sub-list for method input_type
 	3, // [3:3] is the sub-list for extension type_name
