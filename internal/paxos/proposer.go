@@ -12,7 +12,7 @@ type Proposer struct {
 	id       string
 	stateLog *statelog.StateLog
 	config   *PaxosConfig
-	peers    map[string]*models.Node
+	peers    models.NodeMap
 
 	// Components
 	logger       *Logger
@@ -30,7 +30,7 @@ func (p *Proposer) Reset() {
 }
 
 // CreateProposer creates a new proposer
-func CreateProposer(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers map[string]*models.Node, phaseManager *PhaseManager, checkpointer *CheckpointManager, logger *Logger, executor ExecutorInterface) *Proposer {
+func CreateProposer(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers models.NodeMap, phaseManager *PhaseManager, checkpointer *CheckpointManager, logger *Logger, executor ExecutorInterface) *Proposer {
 	return &Proposer{
 		id:           id,
 		stateLog:     stateLog,

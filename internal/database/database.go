@@ -12,14 +12,14 @@ import (
 type Database struct {
 	mu sync.Mutex
 	db *bbolt.DB
-	lm *LockManager
+	lm *lockManager
 }
 
 // Init initializes the database and the lock manager.
 func (d *Database) Init(dbPath string, accountIDs []int64, initBalance int64) error {
 	// Create locks for each account
-	d.lm = CreateLockManager()
-	d.lm.InitLocks(accountIDs)
+	d.lm = createLockManager()
+	d.lm.initLocks(accountIDs)
 
 	// Open the database
 	boltDB, err := bbolt.Open(dbPath, 0600, nil)
@@ -57,14 +57,19 @@ func (d *Database) Close() error {
 // Methods to expose to server
 
 func (d *Database) AcquireLocks(req *bankpb.TransactionRequest) bool {
-	return d.lm.AcquireLocks(req)
+	return d.lm.acquireLocks(req)
 }
 
 func (d *Database) ReleaseLocks(req *bankpb.TransactionRequest) {
-	d.lm.ReleaseLocks(req)
+	d.lm.releaseLocks(req)
 }
 
 // Builder methods
+
+// Reset resets the database by setting the initial balance for all accounts to the given value.
+func (d *Database) Reset(initBalance int64) error {
+	return d.resetDB(initBalance)
+}
 
 // CreateDatabase creates a new database.
 func CreateDatabase(dbPath string, accountIDs []int64, initBalance int64) (*Database, error) {

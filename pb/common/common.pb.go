@@ -4,7 +4,7 @@
 // 	protoc        v6.32.1
 // source: common.proto
 
-package pb
+package cpb
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -80,7 +80,7 @@ const file_common_proto_rawDesc = "" +
 	"\fcommon.proto\x12\x02pb\"4\n" +
 	"\fBallotNumber\x12\f\n" +
 	"\x01n\x18\x01 \x01(\x03R\x01n\x12\x16\n" +
-	"\x06nodeID\x18\x02 \x01(\tR\x06nodeIDB/Z-github.com/mavleo96/2pc-mavleo96/pb/common;pbb\x06proto3"
+	"\x06nodeID\x18\x02 \x01(\tR\x06nodeIDB0Z.github.com/mavleo96/2pc-mavleo96/pb/common;cpbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once

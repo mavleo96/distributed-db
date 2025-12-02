@@ -81,7 +81,7 @@ executeLoop:
 						log.Warn(err)
 					}
 					log.Infof("[Executor] Creating checkpoint for sequence number %d", i)
-					e.checkpointStore.AddCheckpoint(i, dbState)
+					e.checkpointStore.addCheckpoint(i, dbState)
 				}
 
 				// Dequeue execute requests
@@ -95,7 +95,7 @@ executeLoop:
 
 		case checkpointInstallRequest := <-e.installCheckpointCh:
 			// Get checkpoint
-			checkpoint := e.checkpointStore.GetCheckpoint(checkpointInstallRequest.SequenceNum)
+			checkpoint := e.checkpointStore.getCheckpoint(checkpointInstallRequest.SequenceNum)
 			if checkpoint == nil {
 				log.Fatalf("[Executor] Checkpoint for sequence number %d is not available", checkpointInstallRequest.SequenceNum)
 				continue executeLoop

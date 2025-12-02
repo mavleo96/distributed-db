@@ -6,13 +6,13 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
-	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
+	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 )
 
 // PrepareQueueHandler handles the prepare messages queued on timeout
-func (pm *PhaseManager) PrepareQueueHandler(expiredTime time.Time) (bool, *pb.BallotNumber, error) {
+func (pm *PhaseManager) PrepareQueueHandler(expiredTime time.Time) (bool, *cpb.BallotNumber, error) {
 	// Get highest valid prepare message in log and if the message is valid
 	highestBallotNumber, valid := pm.GetHighestValidPrepareMessageInLog(expiredTime)
 	log.Infof("[PrepareQueueHandler] Highest valid prepare message in log: %s, valid: %t", utils.LoggingString(highestBallotNumber), valid)
@@ -93,7 +93,7 @@ func (pm *PhaseManager) PrepareRequestHandler(prepareMessage *paxospb.PrepareMes
 
 // TODO: Improve design later
 // InitiatePrepareHandler initiates the prepare phase
-func (p *Proposer) InitiatePrepareHandler(ballotNumber *pb.BallotNumber) bool {
+func (p *Proposer) InitiatePrepareHandler(ballotNumber *cpb.BallotNumber) bool {
 	// Create prepare message
 	prepareMessage := &paxospb.PrepareMessage{B: ballotNumber}
 
@@ -174,7 +174,7 @@ collectLoop:
 }
 
 // HandleBallotNumber validates and updates the ballot number when a higher ballot is received
-func (pm *PhaseManager) HandleBallotNumber(ballotNumber *pb.BallotNumber) bool {
+func (pm *PhaseManager) HandleBallotNumber(ballotNumber *cpb.BallotNumber) bool {
 	// Compare ballot numbers; return true if ballot is valid and false if not
 	switch compare := utils.CompareBallotNumbers(ballotNumber, pm.GetBallotNumber()); compare {
 	case 1:

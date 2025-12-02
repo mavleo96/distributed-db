@@ -10,7 +10,7 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	"github.com/mavleo96/2pc-mavleo96/internal/timer"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
-	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
+	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -22,7 +22,7 @@ type PaxosServer struct {
 	dedupTable *statelog.DedupTable
 
 	// Paxos peers
-	peers map[string]*models.Node
+	peers models.NodeMap
 
 	// Component Managers
 	proposer     *Proposer
@@ -81,30 +81,43 @@ func (s *PaxosServer) IsLeader() bool {
 	return s.phaseManager.IsLeader()
 }
 
-func (s *PaxosServer) GetBallotNumber() *pb.BallotNumber {
+func (s *PaxosServer) GetBallotNumber() *cpb.BallotNumber {
 	return s.phaseManager.GetBallotNumber()
 }
 
-// Builder method
+// Builder and Reset methods
+
+// Reset resets the paxos server
+func (s *PaxosServer) Reset(initBalance int64) {
+	s.stateLog.Reset()
+	s.dedupTable.Reset()
+	s.acceptor.Reset()
+	s.proposer.Reset()
+	s.phaseManager.Reset()
+	s.executor.Reset(initBalance)
+	s.checkpointer.Reset()
+	s.logger.Reset()
+}
 
 // CreatePaxosServer creates a new PaxosServer instance
-func CreatePaxosServer(id string, peerNodes map[string]*models.Node, bankDB *database.Database) *PaxosServer {
+// Args: self, peerNodes (not self), bankDB
+func CreatePaxosServer(selfNode *models.Node, peerNodes models.NodeMap, bankDB *database.Database) *PaxosServer {
 
 	paxosConfig := CreatePaxosConfig(int64(len(peerNodes)+1), K)
-	stateLog := statelog.CreateStateLog(id)
+	stateLog := statelog.CreateStateLog(selfNode.ID)
 	dedupTable := statelog.CreateDedupTable()
 
 	paxosTimer := timer.CreateSimpleTimer(minBackupTimeout, maxBackupTimeout)
 
 	logger := CreateLogger()
-	phaseManager := CreatePhaseManager(id, paxosTimer, stateLog)
+	phaseManager := CreatePhaseManager(selfNode.ID, paxosTimer, stateLog)
 	executorInstance := executor.CreateExecutor(stateLog, dedupTable, K, bankDB)
-	checkpointer := CreateCheckpointManager(id, stateLog, paxosConfig, peerNodes, executorInstance, logger)
-	proposer := CreateProposer(id, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, logger, executorInstance)
-	acceptor := CreateAcceptor(id, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, executorInstance)
+	checkpointer := CreateCheckpointManager(selfNode.ID, stateLog, paxosConfig, peerNodes, executorInstance, logger)
+	proposer := CreateProposer(selfNode.ID, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, logger, executorInstance)
+	acceptor := CreateAcceptor(selfNode.ID, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, executorInstance)
 
 	server := PaxosServer{
-		id:           id,
+		id:           selfNode.ID,
 		config:       paxosConfig,
 		stateLog:     stateLog,
 		dedupTable:   dedupTable,

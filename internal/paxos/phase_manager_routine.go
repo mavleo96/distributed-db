@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
-	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
+	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -90,7 +90,7 @@ func (pm *PhaseManager) leaderElectionHandler(expiredTime time.Time) (bool, bool
 	log.Infof("[PhaseTimeoutRoutine] Not promised; initiating prepare handler")
 
 	// If not promised, initiate prepare handler
-	newBallotNumber := &pb.BallotNumber{N: highestBallotNumber.N + 1, NodeID: pm.id}
+	newBallotNumber := &cpb.BallotNumber{N: highestBallotNumber.N + 1, NodeID: pm.id}
 
 	// Update state
 	pm.SetBallotNumber(newBallotNumber)

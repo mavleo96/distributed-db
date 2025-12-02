@@ -8,7 +8,7 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	"github.com/mavleo96/2pc-mavleo96/internal/timer"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
-	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
+	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -18,7 +18,7 @@ type PhaseManager struct {
 	id    string
 
 	// Leader state
-	b      *pb.BallotNumber
+	b      *cpb.BallotNumber
 	leader string
 
 	// Components
@@ -43,7 +43,7 @@ type PhaseManager struct {
 	initiateElectionCh   chan InitiateElectionRequest
 
 	// Function pointers
-	initiatePrepareHandler func(ballotNumber *pb.BallotNumber) bool
+	initiatePrepareHandler func(ballotNumber *cpb.BallotNumber) bool
 }
 
 // InitiateElectionRequest is the request to initiate election
@@ -136,14 +136,14 @@ func (pm *PhaseManager) IsLeader() bool {
 }
 
 // GetBallotNumber returns the current ballot number
-func (pm *PhaseManager) GetBallotNumber() *pb.BallotNumber {
+func (pm *PhaseManager) GetBallotNumber() *cpb.BallotNumber {
 	pm.mutex.RLock()
 	defer pm.mutex.RUnlock()
 	return pm.b
 }
 
 // SetBallotNumber sets the current ballot number
-func (pm *PhaseManager) SetBallotNumber(b *pb.BallotNumber) {
+func (pm *PhaseManager) SetBallotNumber(b *cpb.BallotNumber) {
 	pm.mutex.Lock()
 	defer pm.mutex.Unlock()
 	pm.b = b
@@ -164,7 +164,7 @@ func (pm *PhaseManager) GetPrepareMessageLog() []*PrepareMessageEntry {
 }
 
 // GetHighestValidPrepareMessageInLog gets the highest valid prepare message in the log
-func (pm *PhaseManager) GetHighestValidPrepareMessageInLog(expiryTime time.Time) (*pb.BallotNumber, bool) {
+func (pm *PhaseManager) GetHighestValidPrepareMessageInLog(expiryTime time.Time) (*cpb.BallotNumber, bool) {
 	pm.mutex.Lock()
 	defer pm.mutex.Unlock()
 	highestBallotNumber := pm.b
@@ -187,7 +187,7 @@ func (pm *PhaseManager) GetHighestValidPrepareMessageInLog(expiryTime time.Time)
 func (pm *PhaseManager) Reset() {
 	pm.mutex.Lock()
 	defer pm.mutex.Unlock()
-	pm.b = &pb.BallotNumber{N: 0, NodeID: "n0"}
+	pm.b = &cpb.BallotNumber{N: 0, NodeID: "n0"}
 	pm.leader = ""
 	pm.prepareMessageLog = make([]*PrepareMessageEntry, 0)
 	// // Drain channel
@@ -195,10 +195,11 @@ func (pm *PhaseManager) Reset() {
 	// 	<-pm.sendPrepareMessageCh
 	// }
 	// pm.sendPrepareMessageCh = make(chan *PrepareMessageEntry, 10)
-	pm.ResetTimerCtx()
-	pm.ResetProposerCtx()
-	pm.CancelTimerCtx()
-	pm.CancelProposerCtx()
+	pm.Timer.StopIfRunning()
+	pm.timerCtx, pm.timerCancel = context.WithCancel(context.Background())
+	pm.proposerCtx, pm.proposerCancel = context.WithCancel(context.Background())
+	pm.timerCancel()
+	pm.proposerCancel()
 }
 
 // CreatePhaseManager creates a new phase manager instance
@@ -207,7 +208,7 @@ func CreatePhaseManager(id string, timer *timer.SimpleTimer, stateLog *statelog.
 	pm := &PhaseManager{
 		mutex:                sync.RWMutex{},
 		id:                   id,
-		b:                    &pb.BallotNumber{N: 0, NodeID: "n0"},
+		b:                    &cpb.BallotNumber{N: 0, NodeID: "n0"},
 		leader:               "",
 		Timer:                timer,
 		stateLog:             stateLog,

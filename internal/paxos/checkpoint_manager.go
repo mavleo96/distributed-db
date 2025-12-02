@@ -14,7 +14,7 @@ type CheckpointManager struct {
 	id       string
 	stateLog *statelog.StateLog
 	config   *PaxosConfig
-	peers    map[string]*models.Node
+	peers    models.NodeMap
 
 	// Component
 	executor ExecutorInterface
@@ -57,7 +57,7 @@ func (c *CheckpointManager) Reset() {
 }
 
 // CreateCheckpointManager creates a new check point manager
-func CreateCheckpointManager(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers map[string]*models.Node, executor ExecutorInterface, logger *Logger) *CheckpointManager {
+func CreateCheckpointManager(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers models.NodeMap, executor ExecutorInterface, logger *Logger) *CheckpointManager {
 	return &CheckpointManager{
 		mutex:                sync.RWMutex{},
 		id:                   id,

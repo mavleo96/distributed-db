@@ -43,14 +43,7 @@ func (s *PaxosServer) KillLeader(ctx context.Context, in *emptypb.Empty) (*empty
 // ResetNode resets the server state and database
 func (s *PaxosServer) ResetNode(ctx context.Context, req *paxospb.ResetRequest) (*emptypb.Empty, error) {
 	// Reset server state
-	s.stateLog.Reset()
-	s.dedupTable.Reset()
-	s.acceptor.Reset()
-	s.proposer.Reset()
-	s.phaseManager.Reset()
-	s.executor.Reset(req.InitBalance)
-	s.checkpointer.Reset()
-	s.logger.Reset()
+	s.Reset(req.InitBalance)
 
 	return &emptypb.Empty{}, nil
 }

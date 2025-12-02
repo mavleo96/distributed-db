@@ -6,8 +6,8 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/crypto"
 )
 
-// CheckpointStore is a struct that contains the checkpoint store
-type CheckpointStore struct {
+// checkpointStore is a struct that contains the checkpoint store
+type checkpointStore struct {
 	mutex         sync.RWMutex
 	checkpointMap map[int64]*CheckpointObject
 }
@@ -19,8 +19,8 @@ type CheckpointObject struct {
 	Snapshot    map[int64]int64
 }
 
-// AddCheckpoint adds a checkpoint for a given sequence number
-func (c *CheckpointStore) AddCheckpoint(sequenceNum int64, snapshot map[int64]int64) {
+// addCheckpoint adds a checkpoint for a given sequence number
+func (c *checkpointStore) addCheckpoint(sequenceNum int64, snapshot map[int64]int64) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 	digest := crypto.DigestAny(snapshot)
@@ -31,15 +31,15 @@ func (c *CheckpointStore) AddCheckpoint(sequenceNum int64, snapshot map[int64]in
 	}
 }
 
-// GetCheckpoint gets the checkpoint for a given sequence number
-func (c *CheckpointStore) GetCheckpoint(sequenceNum int64) *CheckpointObject {
+// getCheckpoint gets the checkpoint for a given sequence number
+func (c *checkpointStore) getCheckpoint(sequenceNum int64) *CheckpointObject {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
 	return c.checkpointMap[sequenceNum]
 }
 
-// PurgeCheckpointBelow purges the checkpoint below a given sequence number
-func (c *CheckpointStore) PurgeCheckpointBelow(sequenceNum int64) {
+// purgeCheckpointBelow purges the checkpoint below a given sequence number
+func (c *checkpointStore) purgeCheckpointBelow(sequenceNum int64) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 	for i := range c.checkpointMap {
@@ -49,16 +49,16 @@ func (c *CheckpointStore) PurgeCheckpointBelow(sequenceNum int64) {
 	}
 }
 
-// Reset resets the checkpoint store
-func (c *CheckpointStore) Reset() {
+// reset resets the checkpoint store
+func (c *checkpointStore) reset() {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 	c.checkpointMap = make(map[int64]*CheckpointObject, 10)
 }
 
-// CreateCheckpointStore creates a new checkpoint store
-func CreateCheckpointStore() *CheckpointStore {
-	return &CheckpointStore{
+// createCheckpointStore creates a new checkpoint store
+func createCheckpointStore() *checkpointStore {
+	return &checkpointStore{
 		mutex:         sync.RWMutex{},
 		checkpointMap: make(map[int64]*CheckpointObject, 10),
 	}

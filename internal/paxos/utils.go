@@ -3,7 +3,7 @@ package paxos
 import (
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
-	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
+	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -14,7 +14,7 @@ var NoOperationRequest = &bankpb.TransactionRequest{Transaction: NoOpTransaction
 // Message Utilities
 
 // aggregateAckMessages aggregates the accepted messages from all ack messages
-func aggregateAckMessages(newBallotNumber *pb.BallotNumber, ackMessages []*paxospb.AckMessage) (int64, []*paxospb.AcceptMessage) {
+func aggregateAckMessages(newBallotNumber *cpb.BallotNumber, ackMessages []*paxospb.AckMessage) (int64, []*paxospb.AcceptMessage) {
 	// Get highest checkpointed sequence number in ack messages
 	highestCheckpointedSequenceNum := int64(0)
 	for _, ackMessage := range ackMessages {

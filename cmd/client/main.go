@@ -15,7 +15,6 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/clientapp"
 	"github.com/mavleo96/2pc-mavleo96/internal/config"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
-	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 )
 
 func main() {
@@ -34,12 +33,14 @@ func main() {
 	// Create map of cluster structs
 	// Note: this object is shared by clients
 	clusterMap, err := models.GetClusterMap(cfg.Nodes, cfg.Accounts)
-	log.Infof("Cluster map: %v", clusterMap)
 	if err != nil {
 		log.Fatal(err)
 	}
-	nodeMap, err := utils.MergeMaps(utils.Values(clusterMap)...)
-	log.Infof("Node map: %v", nodeMap)
+	nodeMap, err := models.ClusterMapToNodeMap(clusterMap)
+	if err != nil {
+		log.Fatal(err)
+	}
+	shardMap, err := models.GetShardMap(cfg.Accounts)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -55,26 +56,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// for _, testSet := range testSets {
-	// 	fmt.Println("Test Set Number: ", testSet.SetNumber)
-	// 	fmt.Println("Live: ", nodeStringSlice(testSet.Live))
-	// 	for i, transactionList := range testSet.TransactionsLists {
-	// 		fmt.Println("Transaction List: ", i)
-	// 		for _, transaction := range *transactionList {
-	// 			fmt.Println(transaction)
-	// 		}
-	// 		if i < len(testSet.Overrides) {
-	// 			fmt.Printf("Override: %s(%s)\n", testSet.Overrides[i].OverrideType, testSet.Overrides[i].Node.ID)
-	// 		}
-	// 	}
-	// }
 
 	// Create main context and channel for test sets
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	testSetCh := make(chan clientapp.TestSet)
 	wg := sync.WaitGroup{}
-	wg.Go(func() { clientapp.Coordinator(ctx, *workers, clusterMap, testSetCh) })
+	wg.Go(func() { clientapp.Coordinator(ctx, *workers, clusterMap, shardMap, testSetCh) })
 
 	// Main interaction loop
 	// This loop is used to interact with the user and execute commands
@@ -125,8 +113,7 @@ interactionLoop:
 		case "print db":
 			clientapp.SendPrintDBCommand(nodeMap, testSetIndex+1)
 		case "print view":
-			log.Infof("Print view command received for test set %d", testSetIndex+1)
-			// clientapp.SendPrintStatusCommand(nodeMap, setNum.N1, setNum.N2)
+			clientapp.SendPrintViewCommand(nodeMap, testSetIndex+1)
 		case "print performance":
 			log.Infof("Print performance command received for test set %d", testSetIndex+1)
 			// clientapp.SendPrintViewCommand(nodeMap, setNum.N1)

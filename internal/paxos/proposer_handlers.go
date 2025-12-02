@@ -6,7 +6,7 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
-	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
+	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 )
@@ -90,7 +90,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 }
 
 // RunAcceptPhase sends an accept request to all peers and returns the response from each peer
-func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *pb.BallotNumber, req *bankpb.TransactionRequest) (bool, error) {
+func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *cpb.BallotNumber, req *bankpb.TransactionRequest) (bool, error) {
 	// Set accepted flag and create accept message
 	p.stateLog.SetAccepted(sequenceNum)
 	acceptMessage := &paxospb.AcceptMessage{
@@ -119,7 +119,7 @@ func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *pb.BallotNumb
 }
 
 // RunCommitPhase commits the transaction request
-func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *pb.BallotNumber, req *bankpb.TransactionRequest) error {
+func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *cpb.BallotNumber, req *bankpb.TransactionRequest) error {
 	// Set committed flag and create commit message
 	p.stateLog.SetCommitted(sequenceNum)
 	commitMessage := &paxospb.CommitMessage{
@@ -152,7 +152,7 @@ func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *pb.BallotNumb
 }
 
 // RunNewViewPhase runs the new view phase
-func (p *Proposer) RunNewViewPhase(ballotNumber *pb.BallotNumber, checkpointedSequenceNum int64, acceptMessages []*paxospb.AcceptMessage) {
+func (p *Proposer) RunNewViewPhase(ballotNumber *cpb.BallotNumber, checkpointedSequenceNum int64, acceptMessages []*paxospb.AcceptMessage) {
 	// Create new view message
 	newViewMessage := &paxospb.NewViewMessage{
 		B:           ballotNumber,

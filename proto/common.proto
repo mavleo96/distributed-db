@@ -2,7 +2,7 @@ syntax="proto3";
 
 package pb;
 
-option go_package = "github.com/mavleo96/2pc-mavleo96/pb/common;pb";
+option go_package = "github.com/mavleo96/2pc-mavleo96/pb/common;cpb";
 
 message BallotNumber {
     int64 n = 1;

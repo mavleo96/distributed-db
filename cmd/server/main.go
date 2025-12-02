@@ -15,7 +15,6 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/database"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/paxos"
-	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
@@ -36,12 +35,14 @@ func main() {
 		log.Fatal(err)
 	}
 	clusterMap, err := models.GetClusterMap(cfg.Nodes, cfg.Accounts)
-	log.Infof("Cluster map: %v", clusterMap)
 	if err != nil {
 		log.Fatal(err)
 	}
-	nodeMap, err := utils.MergeMaps(utils.Values(clusterMap)...)
-	log.Infof("Node map: %v", nodeMap)
+	nodeMap, err := models.ClusterMapToNodeMap(clusterMap)
+	if err != nil {
+		log.Fatal(err)
+	}
+	shardMap, err := models.GetShardMap(cfg.Accounts)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -52,19 +53,12 @@ func main() {
 		log.Fatal("Node ID not found in config")
 	}
 	log.Infof("Self node configuration: %s", selfNode.ID)
-	clusterPeerNodes := make(map[string]*models.Node)
-	for nodeID, node := range clusterMap[selfNode.ClusterID] {
-		if nodeID != selfNode.ID {
-			clusterPeerNodes[nodeID] = node
-		}
-	}
 
 	// Create context for graceful shutdown (will be cancelled on signal)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	serverData, err := CreateServer(ctx, selfNode, clusterPeerNodes, cfg.DBDir, cfg.InitBalance)
-	// serverData, err := paxos.CreatePaxosServer(ctx, selfNode, clusterPeerNodes, cfg.DBDir, cfg.InitBalance)
+	serverData, err := CreateServer(ctx, selfNode, clusterMap, shardMap, cfg.DBDir, cfg.InitBalance)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -144,19 +138,19 @@ type ServerData struct {
 }
 
 // CreateServer creates a server with the given data
-func CreateServer(ctx context.Context, selfNode *models.Node, clusterPeerNodes map[string]*models.Node, dbDir string, initBalance int64) (*ServerData, error) {
+func CreateServer(ctx context.Context, selfNode *models.Node, clusterMap models.ClusterNodeMap, shardMap map[string][]int64, dbDir string, initBalance int64) (*ServerData, error) {
 
 	dbPath := filepath.Join(dbDir, selfNode.ID+".db")
 	log.Infof("Initializing database at %s", dbPath)
-	db, err := database.CreateDatabase(dbPath, selfNode.Accounts, initBalance)
+	db, err := database.CreateDatabase(dbPath, shardMap[selfNode.ClusterID], initBalance)
 	if err != nil {
 		return nil, err
 	}
 
 	grpcServer := grpc.NewServer()
 
-	node := bank.NewBankServer(selfNode, clusterPeerNodes, db)
-	log.Infof("[Main] Created bank server with cluster peer nodes: %v", clusterPeerNodes)
+	node := bank.NewBankServer(selfNode, clusterMap, shardMap, db)
+	log.Infof("[Main] Created bank server with address: %s", selfNode.Address)
 	bankpb.RegisterBankNodeServer(grpcServer, node)
 	paxospb.RegisterPaxosNodeServer(grpcServer, node.PaxosServer)
 

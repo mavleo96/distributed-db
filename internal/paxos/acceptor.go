@@ -11,7 +11,7 @@ type Acceptor struct {
 	id       string
 	stateLog *statelog.StateLog
 	config   *PaxosConfig
-	peers    map[string]*models.Node
+	peers    models.NodeMap
 
 	// Components
 	phaseManager *PhaseManager
@@ -25,7 +25,7 @@ func (a *Acceptor) Reset() {
 }
 
 // CreateAcceptor creates a new acceptor
-func CreateAcceptor(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers map[string]*models.Node, phaseManager *PhaseManager, checkpointer *CheckpointManager, executor ExecutorInterface) *Acceptor {
+func CreateAcceptor(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers models.NodeMap, phaseManager *PhaseManager, checkpointer *CheckpointManager, executor ExecutorInterface) *Acceptor {
 	return &Acceptor{
 		id:           id,
 		stateLog:     stateLog,

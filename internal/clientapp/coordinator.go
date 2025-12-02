@@ -12,12 +12,12 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[string]*models.Node, testSetCh chan TestSet) {
+func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[string][]int64, testSetCh chan TestSet) {
 	// Initialize leader node for each cluster
 	leaderMutex := sync.RWMutex{}
 	leaderNodes := make(map[string]string)
-	for clusterID, nodes := range clusterMap {
-		leaderNodes[clusterID] = utils.Min(utils.Keys(nodes))
+	for clusterID, clusterNodes := range clusterMap {
+		leaderNodes[clusterID] = utils.Min(utils.Keys(clusterNodes))
 	}
 	timestampMutex := sync.Mutex{}
 	timestampMap := make(map[int64]int64)
@@ -32,17 +32,16 @@ func Coordinator(ctx context.Context, workers int64, clusterMap map[string]map[s
 		var leaderNode string
 		var clusterID string
 		var cluster map[string]*models.Node
-		leaderMutex.RLock()
-		for cid, nid := range leaderNodes {
-			node := clusterMap[cid][nid]
-			if slices.Contains(node.Accounts, sender) {
-				leaderNode = nid
+		for cid, accounts := range shardMap {
+			if slices.Contains(accounts, sender) {
+				leaderMutex.RLock()
+				leaderNode = leaderNodes[cid]
+				leaderMutex.RUnlock()
 				clusterID = cid
 				cluster = clusterMap[cid]
 				break
 			}
 		}
-		leaderMutex.RUnlock()
 
 		// Assign timestamp to transaction
 		timestampMutex.Lock()

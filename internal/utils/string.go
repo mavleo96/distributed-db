@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
-	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
+	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
@@ -40,7 +40,7 @@ func FormattedLoggingString(t any) string {
 		return checkpointString(v)
 	case *bankpb.Transaction:
 		return transactionString(v)
-	case *pb.BallotNumber:
+	case *cpb.BallotNumber:
 		return ballotNumberString(v)
 	default:
 		return fmt.Sprintf("%v", v)
@@ -77,7 +77,7 @@ func LoggingString(t any) string {
 		return checkpointString(v)
 	case *bankpb.Transaction:
 		return transactionString(v)
-	case *pb.BallotNumber:
+	case *cpb.BallotNumber:
 		return ballotNumberString(v)
 	default:
 		return fmt.Sprintf("%v", v)
@@ -193,7 +193,7 @@ func catchupMessageString(x *paxospb.CatchupMessage, short bool) string {
 	return fmt.Sprintf("<CATCHUP, %s, %s, %s>", ballotNumberString(x.B), checkpointMessageString, commitMessageString)
 }
 
-func ballotNumberString(x *pb.BallotNumber) string {
+func ballotNumberString(x *cpb.BallotNumber) string {
 	if x == nil {
 		return "<0, nil>"
 	}

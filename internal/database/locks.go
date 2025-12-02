@@ -8,14 +8,14 @@ import (
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 )
 
-type LockManager struct {
+type lockManager struct {
 	mu          sync.Mutex
 	locks       map[int64]*sync.Mutex // map[accountID]lock
 	activeLocks map[[32]byte][]int64  // map[transactionHash]accountIDs
 }
 
-// InitLocks initializes the locks for the given account IDs.
-func (lm *LockManager) InitLocks(accountIDs []int64) {
+// initLocks initializes the locks for the given account IDs.
+func (lm *lockManager) initLocks(accountIDs []int64) {
 	lm.mu.Lock()
 	defer lm.mu.Unlock()
 	for _, id := range accountIDs {
@@ -23,8 +23,8 @@ func (lm *LockManager) InitLocks(accountIDs []int64) {
 	}
 }
 
-// AcquireLock acquires the lock for the given transaction.
-func (lm *LockManager) AcquireLocks(req *bankpb.TransactionRequest) bool {
+// acquireLocks acquires the lock for the given transaction.
+func (lm *lockManager) acquireLocks(req *bankpb.TransactionRequest) bool {
 	lm.mu.Lock()
 	defer lm.mu.Unlock()
 	hash := utils.To32Byte(crypto.DigestAny(req))
@@ -46,8 +46,8 @@ func (lm *LockManager) AcquireLocks(req *bankpb.TransactionRequest) bool {
 	return true
 }
 
-// ReleaseLocks releases the locks for the given transaction.
-func (lm *LockManager) ReleaseLocks(req *bankpb.TransactionRequest) {
+// releaseLocks releases the locks for the given transaction.
+func (lm *lockManager) releaseLocks(req *bankpb.TransactionRequest) {
 	lm.mu.Lock()
 	defer lm.mu.Unlock()
 	hash := utils.To32Byte(crypto.DigestAny(req))
@@ -59,9 +59,9 @@ func (lm *LockManager) ReleaseLocks(req *bankpb.TransactionRequest) {
 	}
 }
 
-// CreateLockManager creates a new lock manager.
-func CreateLockManager() *LockManager {
-	return &LockManager{
+// createLockManager creates a new lock manager.
+func createLockManager() *lockManager {
+	return &lockManager{
 		mu:          sync.Mutex{},
 		locks:       make(map[int64]*sync.Mutex),
 		activeLocks: make(map[[32]byte][]int64),

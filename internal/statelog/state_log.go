@@ -6,7 +6,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
-	pb "github.com/mavleo96/2pc-mavleo96/pb/common"
+	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	"google.golang.org/protobuf/proto"
 )
@@ -32,7 +32,8 @@ func (s *StateLog) GetSequenceNumber(request *bankpb.TransactionRequest) int64 {
 }
 
 // AssignSequenceNumberAndCreateRecord assigns a sequence number to a log record for a given digest and creates a new log record if not found
-func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *pb.BallotNumber, request *bankpb.TransactionRequest) int64 {
+// func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *pb.BallotNumber, request *bankpb.TransactionRequest, phase paxospb.PhaseType) int64 {
+func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *cpb.BallotNumber, request *bankpb.TransactionRequest) int64 {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
@@ -62,7 +63,8 @@ func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *pb.BallotNu
 }
 
 // CreateRecordIfNotExists creates a new log record if not found
-func (s *StateLog) CreateRecordIfNotExists(ballotNumber *pb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest) {
+// func (s *StateLog) CreateRecordIfNotExists(ballotNumber *pb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest, phase paxospb.PhaseType) {
+func (s *StateLog) CreateRecordIfNotExists(ballotNumber *cpb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if _, exists := s.log[sequenceNum]; !exists {
@@ -101,7 +103,7 @@ func (s *StateLog) MaxSequenceNum() int64 {
 }
 
 // GetBallotNumber returns the ballot number for a given sequence number
-func (s *StateLog) GetBallotNumber(sequenceNum int64) *pb.BallotNumber {
+func (s *StateLog) GetBallotNumber(sequenceNum int64) *cpb.BallotNumber {
 	s.mutex.RLock()
 	defer s.mutex.RUnlock()
 	record, exists := s.log[sequenceNum]

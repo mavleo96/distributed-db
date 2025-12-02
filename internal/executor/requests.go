@@ -1,0 +1,34 @@
+package executor
+
+// ExecuteRequest is a request to execute a transaction
+type ExecuteRequest struct {
+	SequenceNum int64
+	ResultCh    chan<- int64
+}
+
+// CheckpointInstallRequest is a request to install a checkpoint
+type CheckpointInstallRequest struct {
+	SequenceNum int64
+	SignalCh    chan<- struct{}
+}
+
+// Enqueue is used to enqueue an execute request
+func (e *Executor) enqueue(sequenceNum int64, executeRequest ExecuteRequest) {
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+
+	// Create queue if not exists
+	if _, ok := e.executeQueue[sequenceNum]; !ok {
+		e.executeQueue[sequenceNum] = make([]ExecuteRequest, 0)
+	}
+	e.executeQueue[sequenceNum] = append(e.executeQueue[sequenceNum], executeRequest)
+}
+
+// Dequeue is used to dequeue execute requests for a given sequence number
+func (e *Executor) dequeue(sequenceNum int64) []ExecuteRequest {
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+	executeRequests := e.executeQueue[sequenceNum]
+	delete(e.executeQueue, sequenceNum)
+	return executeRequests
+}

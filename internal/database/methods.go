@@ -7,20 +7,6 @@ import (
 	"go.etcd.io/bbolt"
 )
 
-// ResetDB resets the database by setting the initial balance for all accounts to the given value.
-func (d *Database) ResetDB(initBalance int64) error {
-	err := d.db.Update(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
-		}
-		return b.ForEach(func(k, _ []byte) error {
-			return b.Put(k, utils.Int64ToBytes(initBalance))
-		})
-	})
-	return err
-}
-
 // UpdateTransaction processes a transaction by updating the balances of the sender and receiver.
 // It returns true if the transaction was successful, or false if the sender had insufficient funds.
 func (d *Database) UpdateTransaction(sender int64, receiver int64, amount int64) (bool, error) {
@@ -111,4 +97,18 @@ func (d *Database) GetDBState() (map[int64]int64, error) {
 		})
 	})
 	return dbState, err
+}
+
+// resetDB resets the database by setting the initial balance for all accounts to the given value.
+func (d *Database) resetDB(initBalance int64) error {
+	err := d.db.Update(func(tx *bbolt.Tx) error {
+		b := tx.Bucket([]byte("balances"))
+		if b == nil {
+			return errors.New("balances bucket not found")
+		}
+		return b.ForEach(func(k, _ []byte) error {
+			return b.Put(k, utils.Int64ToBytes(initBalance))
+		})
+	})
+	return err
 }
