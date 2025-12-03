@@ -32,10 +32,6 @@ message StatusRequest {
     int64 sequenceNum = 2;
 }
 
-message ResetRequest {
-    int64 initBalance = 1;
-}
-
 // ---------- Prepare ----------
 
 message PrepareMessage {

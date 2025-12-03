@@ -38,7 +38,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	nodeMap, err := models.ClusterMapToNodeMap(clusterMap)
+	masterNodeMap, err := models.ClusterMapToNodeMap(clusterMap)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func main() {
 	}
 
 	// Find self node configuration
-	selfNode, ok := nodeMap[*id]
+	selfNode, ok := masterNodeMap[*id]
 	if !ok {
 		log.Fatal("Node ID not found in config")
 	}
@@ -105,7 +105,7 @@ func main() {
 
 	// Close all node connections
 	log.Info("Closing node connections...")
-	for _, node := range nodeMap {
+	for _, node := range masterNodeMap {
 		if err := node.Close(); err != nil {
 			log.Warnf("Error closing node connection %s: %v", node.ID, err)
 		}

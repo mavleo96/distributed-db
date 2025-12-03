@@ -76,6 +76,50 @@ func (Type) EnumDescriptor() ([]byte, []int) {
 	return file_bank_proto_rawDescGZIP(), []int{0}
 }
 
+type ResetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	InitBalance   int64                  `protobuf:"varint,1,opt,name=initBalance,proto3" json:"initBalance,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetRequest) Reset() {
+	*x = ResetRequest{}
+	mi := &file_bank_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetRequest) ProtoMessage() {}
+
+func (x *ResetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetRequest.ProtoReflect.Descriptor instead.
+func (*ResetRequest) Descriptor() ([]byte, []int) {
+	return file_bank_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ResetRequest) GetInitBalance() int64 {
+	if x != nil {
+		return x.InitBalance
+	}
+	return 0
+}
+
 type TransactionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	B     *common.BallotNumber   `protobuf:"bytes,1,opt,name=b,proto3" json:"b,omitempty"`
@@ -89,7 +133,7 @@ type TransactionResponse struct {
 
 func (x *TransactionResponse) Reset() {
 	*x = TransactionResponse{}
-	mi := &file_bank_proto_msgTypes[0]
+	mi := &file_bank_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -101,7 +145,7 @@ func (x *TransactionResponse) String() string {
 func (*TransactionResponse) ProtoMessage() {}
 
 func (x *TransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bank_proto_msgTypes[0]
+	mi := &file_bank_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -114,7 +158,7 @@ func (x *TransactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransactionResponse.ProtoReflect.Descriptor instead.
 func (*TransactionResponse) Descriptor() ([]byte, []int) {
-	return file_bank_proto_rawDescGZIP(), []int{0}
+	return file_bank_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *TransactionResponse) GetB() *common.BallotNumber {
@@ -156,7 +200,7 @@ type TransactionRequest struct {
 
 func (x *TransactionRequest) Reset() {
 	*x = TransactionRequest{}
-	mi := &file_bank_proto_msgTypes[1]
+	mi := &file_bank_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -168,7 +212,7 @@ func (x *TransactionRequest) String() string {
 func (*TransactionRequest) ProtoMessage() {}
 
 func (x *TransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bank_proto_msgTypes[1]
+	mi := &file_bank_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -181,7 +225,7 @@ func (x *TransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransactionRequest.ProtoReflect.Descriptor instead.
 func (*TransactionRequest) Descriptor() ([]byte, []int) {
-	return file_bank_proto_rawDescGZIP(), []int{1}
+	return file_bank_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *TransactionRequest) GetTransaction() *Transaction {
@@ -217,7 +261,7 @@ type Transaction struct {
 
 func (x *Transaction) Reset() {
 	*x = Transaction{}
-	mi := &file_bank_proto_msgTypes[2]
+	mi := &file_bank_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -229,7 +273,7 @@ func (x *Transaction) String() string {
 func (*Transaction) ProtoMessage() {}
 
 func (x *Transaction) ProtoReflect() protoreflect.Message {
-	mi := &file_bank_proto_msgTypes[2]
+	mi := &file_bank_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -242,7 +286,7 @@ func (x *Transaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Transaction.ProtoReflect.Descriptor instead.
 func (*Transaction) Descriptor() ([]byte, []int) {
-	return file_bank_proto_rawDescGZIP(), []int{2}
+	return file_bank_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Transaction) GetType() Type {
@@ -278,7 +322,9 @@ var File_bank_proto protoreflect.FileDescriptor
 const file_bank_proto_rawDesc = "" +
 	"\n" +
 	"\n" +
-	"bank.proto\x12\x02pb\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1egoogle/protobuf/wrappers.proto\x1a\fcommon.proto\"\x83\x01\n" +
+	"bank.proto\x12\x02pb\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1egoogle/protobuf/wrappers.proto\x1a\fcommon.proto\"0\n" +
+	"\fResetRequest\x12 \n" +
+	"\vinitBalance\x18\x01 \x01(\x03R\vinitBalance\"\x83\x01\n" +
 	"\x13TransactionResponse\x12\x1e\n" +
 	"\x01b\x18\x01 \x01(\v2\x10.pb.BallotNumberR\x01b\x12\x1c\n" +
 	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x16\n" +
@@ -297,11 +343,16 @@ const file_bank_proto_rawDesc = "" +
 	"\tTYPE_NULL\x10\x00\x12\r\n" +
 	"\tTYPE_NOOP\x10\x01\x12\r\n" +
 	"\tTYPE_READ\x10\x02\x12\r\n" +
-	"\tTYPE_SEND\x10\x032\xd7\x01\n" +
+	"\tTYPE_SEND\x10\x032\xbf\x03\n" +
 	"\bBankNode\x12B\n" +
 	"\x0fTransferRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12@\n" +
 	"\x0eForwardRequest\x12\x16.pb.TransactionRequest\x1a\x16.google.protobuf.Empty\x12E\n" +
-	"\x0fReconfigureNode\x12\x1a.google.protobuf.BoolValue\x1a\x16.google.protobuf.EmptyB1Z/github.com/mavleo96/2pc-mavleo96/pb/bank;bankpbb\x06proto3"
+	"\x0fReconfigureNode\x12\x1a.google.protobuf.BoolValue\x1a\x16.google.protobuf.Empty\x12<\n" +
+	"\n" +
+	"LeaderFail\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x126\n" +
+	"\x04Fail\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x129\n" +
+	"\aRecover\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x125\n" +
+	"\tResetNode\x12\x10.pb.ResetRequest\x1a\x16.google.protobuf.EmptyB1Z/github.com/mavleo96/2pc-mavleo96/pb/bank;bankpbb\x06proto3"
 
 var (
 	file_bank_proto_rawDescOnce sync.Once
@@ -316,31 +367,40 @@ func file_bank_proto_rawDescGZIP() []byte {
 }
 
 var file_bank_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_bank_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_bank_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_bank_proto_goTypes = []any{
 	(Type)(0),                    // 0: pb.Type
-	(*TransactionResponse)(nil),  // 1: pb.TransactionResponse
-	(*TransactionRequest)(nil),   // 2: pb.TransactionRequest
-	(*Transaction)(nil),          // 3: pb.Transaction
-	(*common.BallotNumber)(nil),  // 4: pb.BallotNumber
-	(*wrapperspb.BoolValue)(nil), // 5: google.protobuf.BoolValue
-	(*emptypb.Empty)(nil),        // 6: google.protobuf.Empty
+	(*ResetRequest)(nil),         // 1: pb.ResetRequest
+	(*TransactionResponse)(nil),  // 2: pb.TransactionResponse
+	(*TransactionRequest)(nil),   // 3: pb.TransactionRequest
+	(*Transaction)(nil),          // 4: pb.Transaction
+	(*common.BallotNumber)(nil),  // 5: pb.BallotNumber
+	(*wrapperspb.BoolValue)(nil), // 6: google.protobuf.BoolValue
+	(*emptypb.Empty)(nil),        // 7: google.protobuf.Empty
 }
 var file_bank_proto_depIdxs = []int32{
-	4, // 0: pb.TransactionResponse.b:type_name -> pb.BallotNumber
-	3, // 1: pb.TransactionRequest.transaction:type_name -> pb.Transaction
-	0, // 2: pb.Transaction.type:type_name -> pb.Type
-	2, // 3: pb.BankNode.TransferRequest:input_type -> pb.TransactionRequest
-	2, // 4: pb.BankNode.ForwardRequest:input_type -> pb.TransactionRequest
-	5, // 5: pb.BankNode.ReconfigureNode:input_type -> google.protobuf.BoolValue
-	1, // 6: pb.BankNode.TransferRequest:output_type -> pb.TransactionResponse
-	6, // 7: pb.BankNode.ForwardRequest:output_type -> google.protobuf.Empty
-	6, // 8: pb.BankNode.ReconfigureNode:output_type -> google.protobuf.Empty
-	6, // [6:9] is the sub-list for method output_type
-	3, // [3:6] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	5,  // 0: pb.TransactionResponse.b:type_name -> pb.BallotNumber
+	4,  // 1: pb.TransactionRequest.transaction:type_name -> pb.Transaction
+	0,  // 2: pb.Transaction.type:type_name -> pb.Type
+	3,  // 3: pb.BankNode.TransferRequest:input_type -> pb.TransactionRequest
+	3,  // 4: pb.BankNode.ForwardRequest:input_type -> pb.TransactionRequest
+	6,  // 5: pb.BankNode.ReconfigureNode:input_type -> google.protobuf.BoolValue
+	7,  // 6: pb.BankNode.LeaderFail:input_type -> google.protobuf.Empty
+	7,  // 7: pb.BankNode.Fail:input_type -> google.protobuf.Empty
+	7,  // 8: pb.BankNode.Recover:input_type -> google.protobuf.Empty
+	1,  // 9: pb.BankNode.ResetNode:input_type -> pb.ResetRequest
+	2,  // 10: pb.BankNode.TransferRequest:output_type -> pb.TransactionResponse
+	7,  // 11: pb.BankNode.ForwardRequest:output_type -> google.protobuf.Empty
+	7,  // 12: pb.BankNode.ReconfigureNode:output_type -> google.protobuf.Empty
+	7,  // 13: pb.BankNode.LeaderFail:output_type -> google.protobuf.Empty
+	7,  // 14: pb.BankNode.Fail:output_type -> google.protobuf.Empty
+	7,  // 15: pb.BankNode.Recover:output_type -> google.protobuf.Empty
+	7,  // 16: pb.BankNode.ResetNode:output_type -> google.protobuf.Empty
+	10, // [10:17] is the sub-list for method output_type
+	3,  // [3:10] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_bank_proto_init() }
@@ -354,7 +414,7 @@ func file_bank_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bank_proto_rawDesc), len(file_bank_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

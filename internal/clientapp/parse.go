@@ -46,7 +46,7 @@ func ParseRecords(records [][]string, nodeMap map[string]*models.Node) ([]*TestS
 				return []*TestSet{}, err
 			}
 
-			liveNodes := parseNodeString(record[2], nodeMap)
+			liveNodes := parseNodeString(record[2])
 			transactionList := make([]*bankpb.Transaction, 0)
 			testSets = append(testSets, &TestSet{
 				SetNumber:         setNumber,
@@ -60,7 +60,7 @@ func ParseRecords(records [][]string, nodeMap map[string]*models.Node) ([]*TestS
 
 		// If record first element is not "(" then it is an override
 		if record[1][0] != '(' {
-			override, err := parseOverrideString(record[1], nodeMap)
+			override, err := parseOverrideString(record[1])
 			if err != nil {
 				return []*TestSet{}, err
 			}
@@ -123,44 +123,55 @@ func parseTransactionString(s string) (bankpb.Transaction, error) {
 }
 
 // parseNodeString parses a string representation of a list of nodes of the format "[n1, n2, n3]"
-func parseNodeString(s string, nodeMap map[string]*models.Node) []*models.Node {
-	nodes := make([]*models.Node, 0)
+func parseNodeString(s string) []string {
+	nodes := make([]string, 0)
 
 	cleanedString := strings.Trim(s, "[]\"")
 	if cleanedString == "" {
 		return nodes
 	}
 
-	for _, n := range strings.Split(cleanedString, ", ") {
-		if node, exists := nodeMap[n]; exists {
-			nodes = append(nodes, node)
-		}
+	for nid := range strings.SplitSeq(cleanedString, ", ") {
+		nodes = append(nodes, nid)
 	}
 	return nodes
 }
 
 // parseOverrideString
-func parseOverrideString(s string, nodeMap map[string]*models.Node) (Override, error) {
+func parseOverrideString(s string) (Override, error) {
 	cleanedString := strings.Trim(s, " ")
 	if cleanedString == "" {
 		return Override{}, errors.New("invalid override string: " + s)
 	}
 
-	overrideString := string(cleanedString[0])
-	nodeString := strings.Trim(cleanedString[1:], "()\"")
+	splitString := strings.Split(cleanedString, "(")
+	if len(splitString) != 2 {
+		return Override{}, errors.New("invalid override string: " + s)
+	}
+
+	overrideString := splitString[0]
+	targetString := strings.Trim(splitString[1], "()\"")
 
 	overrideOp := ""
+	var targetNodeID string
+	var targetClusterID string
 	switch overrideString {
 	case "F":
 		overrideOp = "fail"
+		targetNodeID = targetString
 	case "R":
 		overrideOp = "recover"
+		targetNodeID = targetString
+	case "LF":
+		overrideOp = "leader fail"
+		targetClusterID = targetString
 	default:
 		return Override{}, errors.New("invalid override string: " + s)
 	}
 
 	return Override{
-		Node:         nodeMap[nodeString],
-		OverrideType: overrideOp,
+		TargetNodeID:    targetNodeID,
+		TargetClusterID: targetClusterID,
+		OverrideType:    overrideOp,
 	}, nil
 }

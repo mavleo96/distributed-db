@@ -35,7 +35,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	nodeMap, err := models.ClusterMapToNodeMap(clusterMap)
+	masterNodeMap, err := models.ClusterMapToNodeMap(clusterMap)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	testSets, err := clientapp.ParseRecords(records, nodeMap)
+	testSets, err := clientapp.ParseRecords(records, masterNodeMap)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -60,9 +60,14 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	testSetCh := make(chan clientapp.TestSet)
+	defer close(testSetCh)
+	resetCh := make(chan bool)
+	defer close(resetCh)
 	performanceMetrics := clientapp.CreatePerformanceMetrics()
 	wg := sync.WaitGroup{}
-	wg.Go(func() { clientapp.Coordinator(ctx, *workers, clusterMap, shardMap, testSetCh, performanceMetrics) })
+	wg.Go(func() {
+		clientapp.Coordinator(ctx, *workers, clusterMap, shardMap, testSetCh, resetCh, performanceMetrics)
+	})
 
 	// Main interaction loop
 	// This loop is used to interact with the user and execute commands
@@ -107,29 +112,26 @@ interactionLoop:
 				break interactionLoop
 			}
 			// Reconfigure nodes to active
-			clientapp.ReconfigureNodes(nodeMap, testSets[testSetIndex].Live)
+			clientapp.ReconfigureNodes(masterNodeMap, testSets[testSetIndex].Live)
 			testSetCh <- *testSets[testSetIndex]
 		case "print balance":
 			log.Infof("Print balance command received for test set %d", testSetIndex+1)
 			// clientapp.SendPrintLogCommand(nodeMap, setNum.N1)
 		case "print db":
-			clientapp.SendPrintDBCommand(nodeMap, testSetIndex+1)
+			clientapp.SendPrintDBCommand(masterNodeMap, testSetIndex+1)
 		case "print view":
-			clientapp.SendPrintViewCommand(nodeMap, testSetIndex+1)
+			clientapp.SendPrintViewCommand(masterNodeMap, testSetIndex+1)
 		case "print performance":
 			log.Infof("Printing performance metrics for test set %d", testSetIndex+1)
 			clientapp.PrintPerformanceMetrics(performanceMetrics)
 		case "print reshard":
 			log.Infof("Print reshard command received for test set %d", testSetIndex+1)
 		case "print status":
-			clientapp.SendPrintStatusCommand(nodeMap, testSetIndex+1, 0)
+			clientapp.SendPrintStatusCommand(masterNodeMap, testSetIndex+1, 0)
 		case "reset":
 			log.Info("Reset command received")
 			performanceMetrics.Reset()
-			// for _, clientID := range cfg.Clients {
-			// 	resetChannels[clientID] <- true
-			// }
-			// clientapp.SendResetCommand(nodeMap)
+			clientapp.SendResetCommand(masterNodeMap, cfg.InitBalance)
 		case "exit":
 			break interactionLoop
 		default:

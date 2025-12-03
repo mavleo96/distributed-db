@@ -1,7 +1,6 @@
 package clientapp
 
 import (
-	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 )
 
@@ -10,11 +9,12 @@ type TestSet struct {
 	SetNumber         int64
 	TransactionsLists [][]*bankpb.Transaction
 	Overrides         []Override
-	Live              []*models.Node
+	Live              []string
 }
 
 // Override represents an override for a node
 type Override struct {
-	Node         *models.Node
-	OverrideType string
+	TargetNodeID    string
+	TargetClusterID string
+	OverrideType    string
 }

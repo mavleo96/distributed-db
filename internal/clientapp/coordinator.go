@@ -12,7 +12,14 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[string][]int64, testSetCh chan TestSet, performanceMetrics *PerformanceMetrics) {
+// Coordinator is the main function that runs the test set loop
+func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[string][]int64, testSetCh chan TestSet, resetCh chan bool, performanceMetrics *PerformanceMetrics) {
+	// Convert cluster map to node map
+	masterNodeMap, err := models.ClusterMapToNodeMap(clusterMap)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	// Initialize leader node for each cluster
 	leaderMutex := sync.RWMutex{}
 	leaderNodes := make(map[string]string)
@@ -93,6 +100,28 @@ assignLoop:
 		case <-ctx.Done():
 			log.Info("Main: Coordinator context done")
 			return
+
+		case <-resetCh:
+			log.Info("Main: Coordinator received reset signal")
+			currTransactionListIndex = 0
+			currTransactionIndex = 0
+
+			// Reset leader map
+			leaderMutex.Lock()
+			leaderNodes = make(map[string]string)
+			for clusterID, clusterNodes := range clusterMap {
+				leaderNodes[clusterID] = utils.Min(utils.Keys(clusterNodes))
+			}
+			leaderMutex.Unlock()
+			// Reset timestamp map
+			timestampMutex.Lock()
+			timestampMap = make(map[int64]int64)
+			timestampMutex.Unlock()
+
+			// Stop and reset all workers
+			workerPool.Stop()
+			workerPool.Start()
+
 		case testSet = <-testSetCh:
 			log.Infof("Main: Test set %d started", testSet.SetNumber)
 			currTransactionListIndex = 0
@@ -140,7 +169,15 @@ assignLoop:
 
 				// Perform Override Operation
 				override := testSet.Overrides[currTransactionListIndex]
-				log.Infof("Main: Performing override operation: %s(%s)", override.OverrideType, override.Node.ID)
+				log.Infof("Main: Performing override operation: %s(%s)", override.OverrideType, override.TargetNodeID)
+				switch override.OverrideType {
+				case "fail":
+					FailNode(masterNodeMap[override.TargetNodeID])
+				case "recover":
+					RecoverNode(masterNodeMap[override.TargetNodeID])
+				case "leader fail":
+					LeaderFail(clusterMap[override.TargetClusterID])
+				}
 
 				// Increment transaction list index and reset transaction index
 				currTransactionListIndex++

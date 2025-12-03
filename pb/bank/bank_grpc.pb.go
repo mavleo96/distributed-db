@@ -24,6 +24,10 @@ const (
 	BankNode_TransferRequest_FullMethodName = "/pb.BankNode/TransferRequest"
 	BankNode_ForwardRequest_FullMethodName  = "/pb.BankNode/ForwardRequest"
 	BankNode_ReconfigureNode_FullMethodName = "/pb.BankNode/ReconfigureNode"
+	BankNode_LeaderFail_FullMethodName      = "/pb.BankNode/LeaderFail"
+	BankNode_Fail_FullMethodName            = "/pb.BankNode/Fail"
+	BankNode_Recover_FullMethodName         = "/pb.BankNode/Recover"
+	BankNode_ResetNode_FullMethodName       = "/pb.BankNode/ResetNode"
 )
 
 // BankNodeClient is the client API for BankNode service.
@@ -33,6 +37,10 @@ type BankNodeClient interface {
 	TransferRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*TransactionResponse, error)
 	ForwardRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	ReconfigureNode(ctx context.Context, in *wrapperspb.BoolValue, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	LeaderFail(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	Fail(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	Recover(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	ResetNode(ctx context.Context, in *ResetRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type bankNodeClient struct {
@@ -70,6 +78,42 @@ func (c *bankNodeClient) ReconfigureNode(ctx context.Context, in *wrapperspb.Boo
 	return out, nil
 }
 
+func (c *bankNodeClient) LeaderFail(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, BankNode_LeaderFail_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *bankNodeClient) Fail(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, BankNode_Fail_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *bankNodeClient) Recover(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, BankNode_Recover_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *bankNodeClient) ResetNode(ctx context.Context, in *ResetRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, BankNode_ResetNode_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // BankNodeServer is the server API for BankNode service.
 // All implementations must embed UnimplementedBankNodeServer
 // for forward compatibility
@@ -77,6 +121,10 @@ type BankNodeServer interface {
 	TransferRequest(context.Context, *TransactionRequest) (*TransactionResponse, error)
 	ForwardRequest(context.Context, *TransactionRequest) (*emptypb.Empty, error)
 	ReconfigureNode(context.Context, *wrapperspb.BoolValue) (*emptypb.Empty, error)
+	LeaderFail(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	Fail(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	Recover(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	ResetNode(context.Context, *ResetRequest) (*emptypb.Empty, error)
 	mustEmbedUnimplementedBankNodeServer()
 }
 
@@ -92,6 +140,18 @@ func (UnimplementedBankNodeServer) ForwardRequest(context.Context, *TransactionR
 }
 func (UnimplementedBankNodeServer) ReconfigureNode(context.Context, *wrapperspb.BoolValue) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ReconfigureNode not implemented")
+}
+func (UnimplementedBankNodeServer) LeaderFail(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method LeaderFail not implemented")
+}
+func (UnimplementedBankNodeServer) Fail(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Fail not implemented")
+}
+func (UnimplementedBankNodeServer) Recover(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Recover not implemented")
+}
+func (UnimplementedBankNodeServer) ResetNode(context.Context, *ResetRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ResetNode not implemented")
 }
 func (UnimplementedBankNodeServer) mustEmbedUnimplementedBankNodeServer() {}
 
@@ -160,6 +220,78 @@ func _BankNode_ReconfigureNode_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BankNode_LeaderFail_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(emptypb.Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).LeaderFail(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_LeaderFail_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).LeaderFail(ctx, req.(*emptypb.Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BankNode_Fail_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(emptypb.Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).Fail(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_Fail_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).Fail(ctx, req.(*emptypb.Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BankNode_Recover_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(emptypb.Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).Recover(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_Recover_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).Recover(ctx, req.(*emptypb.Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BankNode_ResetNode_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).ResetNode(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_ResetNode_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).ResetNode(ctx, req.(*ResetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // BankNode_ServiceDesc is the grpc.ServiceDesc for BankNode service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -178,6 +310,22 @@ var BankNode_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReconfigureNode",
 			Handler:    _BankNode_ReconfigureNode_Handler,
+		},
+		{
+			MethodName: "LeaderFail",
+			Handler:    _BankNode_LeaderFail_Handler,
+		},
+		{
+			MethodName: "Fail",
+			Handler:    _BankNode_Fail_Handler,
+		},
+		{
+			MethodName: "Recover",
+			Handler:    _BankNode_Recover_Handler,
+		},
+		{
+			MethodName: "ResetNode",
+			Handler:    _BankNode_ResetNode_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
