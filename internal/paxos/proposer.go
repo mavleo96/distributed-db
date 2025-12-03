@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/interfaces"
+	"github.com/mavleo96/2pc-mavleo96/internal/logger"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
@@ -18,7 +19,7 @@ type Proposer struct {
 	peers    models.NodeMap
 
 	// Components
-	logger       *Logger
+	logger       *logger.Logger
 	checkpointer *CheckpointManager
 	phaseManager *PhaseManager
 	executor     interfaces.ExecutorInterface
@@ -41,7 +42,7 @@ func (p *Proposer) Reset() {
 }
 
 // CreateProposer creates a new proposer
-func CreateProposer(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers models.NodeMap, phaseManager *PhaseManager, checkpointer *CheckpointManager, logger *Logger, executor interfaces.ExecutorInterface) *Proposer {
+func CreateProposer(id string, stateLog *statelog.StateLog, config *PaxosConfig, peers models.NodeMap, phaseManager *PhaseManager, checkpointer *CheckpointManager, logger *logger.Logger, executor interfaces.ExecutorInterface) *Proposer {
 	return &Proposer{
 		id:           id,
 		stateLog:     stateLog,

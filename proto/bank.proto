@@ -18,10 +18,21 @@ service BankNode {
     rpc LeaderFail (google.protobuf.Empty) returns (google.protobuf.Empty);
     rpc Fail (google.protobuf.Empty) returns (google.protobuf.Empty);
     rpc Recover (google.protobuf.Empty) returns (google.protobuf.Empty);
+
+    rpc PrintLog (PrintRequest) returns (google.protobuf.Empty);
+    rpc PrintBalance (PrintRequest) returns (google.protobuf.Int64Value);
+    rpc PrintDB (PrintRequest) returns (google.protobuf.Empty);
+    rpc PrintStatus (PrintRequest) returns (google.protobuf.Empty);
+    rpc PrintView (PrintRequest) returns (google.protobuf.Empty);
 }
 
 message ResetRequest {
     int64 initBalance = 1;
+}
+
+message PrintRequest {
+    int64 testSet = 1;
+    int64 parameter = 2;
 }
 
 // ---------- TransactionResponse ----------

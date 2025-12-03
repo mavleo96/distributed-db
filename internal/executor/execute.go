@@ -58,6 +58,11 @@ func (e *Executor) SetLastExecutedSequenceNum(sequenceNum int64) {
 
 // Methods to expose components
 
+// GetBalance returns the balance for a given client ID
+func (e *Executor) GetBalance(clientID int64) (int64, error) {
+	return e.db.GetBalance(clientID)
+}
+
 // GetDBState returns the database state
 func (e *Executor) GetDBState() (map[int64]int64, error) {
 	return e.db.GetDBState()

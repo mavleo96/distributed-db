@@ -29,6 +29,7 @@ const (
 	PaxosNode_CatchupRequest_FullMethodName    = "/pb.PaxosNode/CatchupRequest"
 	PaxosNode_GetCheckpoint_FullMethodName     = "/pb.PaxosNode/GetCheckpoint"
 	PaxosNode_PrintLog_FullMethodName          = "/pb.PaxosNode/PrintLog"
+	PaxosNode_PrintBalance_FullMethodName      = "/pb.PaxosNode/PrintBalance"
 	PaxosNode_PrintDB_FullMethodName           = "/pb.PaxosNode/PrintDB"
 	PaxosNode_PrintStatus_FullMethodName       = "/pb.PaxosNode/PrintStatus"
 	PaxosNode_PrintView_FullMethodName         = "/pb.PaxosNode/PrintView"
@@ -45,10 +46,11 @@ type PaxosNodeClient interface {
 	NewViewRequest(ctx context.Context, in *NewViewMessage, opts ...grpc.CallOption) (PaxosNode_NewViewRequestClient, error)
 	CatchupRequest(ctx context.Context, in *CatchupRequestMessage, opts ...grpc.CallOption) (*CatchupMessage, error)
 	GetCheckpoint(ctx context.Context, in *GetCheckpointMessage, opts ...grpc.CallOption) (*Checkpoint, error)
-	PrintLog(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	PrintDB(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	PrintStatus(ctx context.Context, in *StatusRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	PrintView(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrintLog(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrintBalance(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*wrapperspb.Int64Value, error)
+	PrintDB(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrintStatus(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrintView(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type paxosNodeClient struct {
@@ -145,7 +147,7 @@ func (c *paxosNodeClient) GetCheckpoint(ctx context.Context, in *GetCheckpointMe
 	return out, nil
 }
 
-func (c *paxosNodeClient) PrintLog(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *paxosNodeClient) PrintLog(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, PaxosNode_PrintLog_FullMethodName, in, out, opts...)
 	if err != nil {
@@ -154,7 +156,16 @@ func (c *paxosNodeClient) PrintLog(ctx context.Context, in *wrapperspb.Int64Valu
 	return out, nil
 }
 
-func (c *paxosNodeClient) PrintDB(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *paxosNodeClient) PrintBalance(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*wrapperspb.Int64Value, error) {
+	out := new(wrapperspb.Int64Value)
+	err := c.cc.Invoke(ctx, PaxosNode_PrintBalance_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paxosNodeClient) PrintDB(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, PaxosNode_PrintDB_FullMethodName, in, out, opts...)
 	if err != nil {
@@ -163,7 +174,7 @@ func (c *paxosNodeClient) PrintDB(ctx context.Context, in *wrapperspb.Int64Value
 	return out, nil
 }
 
-func (c *paxosNodeClient) PrintStatus(ctx context.Context, in *StatusRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *paxosNodeClient) PrintStatus(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, PaxosNode_PrintStatus_FullMethodName, in, out, opts...)
 	if err != nil {
@@ -172,7 +183,7 @@ func (c *paxosNodeClient) PrintStatus(ctx context.Context, in *StatusRequest, op
 	return out, nil
 }
 
-func (c *paxosNodeClient) PrintView(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *paxosNodeClient) PrintView(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, PaxosNode_PrintView_FullMethodName, in, out, opts...)
 	if err != nil {
@@ -192,10 +203,11 @@ type PaxosNodeServer interface {
 	NewViewRequest(*NewViewMessage, PaxosNode_NewViewRequestServer) error
 	CatchupRequest(context.Context, *CatchupRequestMessage) (*CatchupMessage, error)
 	GetCheckpoint(context.Context, *GetCheckpointMessage) (*Checkpoint, error)
-	PrintLog(context.Context, *wrapperspb.Int64Value) (*emptypb.Empty, error)
-	PrintDB(context.Context, *wrapperspb.Int64Value) (*emptypb.Empty, error)
-	PrintStatus(context.Context, *StatusRequest) (*emptypb.Empty, error)
-	PrintView(context.Context, *wrapperspb.Int64Value) (*emptypb.Empty, error)
+	PrintLog(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	PrintBalance(context.Context, *wrapperspb.Int64Value) (*wrapperspb.Int64Value, error)
+	PrintDB(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	PrintStatus(context.Context, *wrapperspb.Int64Value) (*emptypb.Empty, error)
+	PrintView(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	mustEmbedUnimplementedPaxosNodeServer()
 }
 
@@ -224,16 +236,19 @@ func (UnimplementedPaxosNodeServer) CatchupRequest(context.Context, *CatchupRequ
 func (UnimplementedPaxosNodeServer) GetCheckpoint(context.Context, *GetCheckpointMessage) (*Checkpoint, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetCheckpoint not implemented")
 }
-func (UnimplementedPaxosNodeServer) PrintLog(context.Context, *wrapperspb.Int64Value) (*emptypb.Empty, error) {
+func (UnimplementedPaxosNodeServer) PrintLog(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintLog not implemented")
 }
-func (UnimplementedPaxosNodeServer) PrintDB(context.Context, *wrapperspb.Int64Value) (*emptypb.Empty, error) {
+func (UnimplementedPaxosNodeServer) PrintBalance(context.Context, *wrapperspb.Int64Value) (*wrapperspb.Int64Value, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrintBalance not implemented")
+}
+func (UnimplementedPaxosNodeServer) PrintDB(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintDB not implemented")
 }
-func (UnimplementedPaxosNodeServer) PrintStatus(context.Context, *StatusRequest) (*emptypb.Empty, error) {
+func (UnimplementedPaxosNodeServer) PrintStatus(context.Context, *wrapperspb.Int64Value) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintStatus not implemented")
 }
-func (UnimplementedPaxosNodeServer) PrintView(context.Context, *wrapperspb.Int64Value) (*emptypb.Empty, error) {
+func (UnimplementedPaxosNodeServer) PrintView(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintView not implemented")
 }
 func (UnimplementedPaxosNodeServer) mustEmbedUnimplementedPaxosNodeServer() {}
@@ -379,7 +394,7 @@ func _PaxosNode_GetCheckpoint_Handler(srv interface{}, ctx context.Context, dec 
 }
 
 func _PaxosNode_PrintLog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(wrapperspb.Int64Value)
+	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -391,13 +406,31 @@ func _PaxosNode_PrintLog_Handler(srv interface{}, ctx context.Context, dec func(
 		FullMethod: PaxosNode_PrintLog_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosNodeServer).PrintLog(ctx, req.(*wrapperspb.Int64Value))
+		return srv.(PaxosNodeServer).PrintLog(ctx, req.(*emptypb.Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaxosNode_PrintBalance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(wrapperspb.Int64Value)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaxosNodeServer).PrintBalance(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaxosNode_PrintBalance_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaxosNodeServer).PrintBalance(ctx, req.(*wrapperspb.Int64Value))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PaxosNode_PrintDB_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(wrapperspb.Int64Value)
+	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -409,13 +442,13 @@ func _PaxosNode_PrintDB_Handler(srv interface{}, ctx context.Context, dec func(i
 		FullMethod: PaxosNode_PrintDB_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosNodeServer).PrintDB(ctx, req.(*wrapperspb.Int64Value))
+		return srv.(PaxosNodeServer).PrintDB(ctx, req.(*emptypb.Empty))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PaxosNode_PrintStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(StatusRequest)
+	in := new(wrapperspb.Int64Value)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -427,13 +460,13 @@ func _PaxosNode_PrintStatus_Handler(srv interface{}, ctx context.Context, dec fu
 		FullMethod: PaxosNode_PrintStatus_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosNodeServer).PrintStatus(ctx, req.(*StatusRequest))
+		return srv.(PaxosNodeServer).PrintStatus(ctx, req.(*wrapperspb.Int64Value))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PaxosNode_PrintView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(wrapperspb.Int64Value)
+	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -445,7 +478,7 @@ func _PaxosNode_PrintView_Handler(srv interface{}, ctx context.Context, dec func
 		FullMethod: PaxosNode_PrintView_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaxosNodeServer).PrintView(ctx, req.(*wrapperspb.Int64Value))
+		return srv.(PaxosNodeServer).PrintView(ctx, req.(*emptypb.Empty))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -484,6 +517,10 @@ var PaxosNode_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PrintLog",
 			Handler:    _PaxosNode_PrintLog_Handler,
+		},
+		{
+			MethodName: "PrintBalance",
+			Handler:    _PaxosNode_PrintBalance_Handler,
 		},
 		{
 			MethodName: "PrintDB",

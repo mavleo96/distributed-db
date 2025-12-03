@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -86,16 +87,16 @@ interactionLoop:
 
 		// If command contains "print balance", then parse the argument
 		var arg int64
-		if strings.HasPrefix(cmd, "print balance") {
+		if strings.HasPrefix(cmd, "print balance") || strings.HasPrefix(cmd, "balance") {
+			var n string
 			var err error
-			n := strings.TrimPrefix(cmd, "print balance")
-			n = strings.TrimSpace(n)
+			idx := strings.LastIndex(cmd, " ")
+			cmd, n = cmd[:idx], cmd[idx+1:]
 			arg, err = strconv.ParseInt(n, 10, 64)
 			if err != nil {
 				log.Warn(err)
 				continue interactionLoop
 			}
-			cmd = "print balance"
 			if arg < 0 {
 				log.Warn("Invalid argument for print balance")
 				continue interactionLoop
@@ -113,20 +114,27 @@ interactionLoop:
 			// Reconfigure nodes to active
 			clientapp.ReconfigureNodes(masterNodeMap, testSets[testSetIndex].Live)
 			testSetCh <- *testSets[testSetIndex]
-		case "print balance":
-			log.Infof("Print balance command received for test set %d", testSetIndex+1)
-			// clientapp.SendPrintLogCommand(nodeMap, setNum.N1)
-		case "print db":
+		case "print log", "log":
+			clientapp.SendPrintLogCommand(masterNodeMap, testSetIndex+1)
+		case "print balance", "balance":
+			for cid, accounts := range shardMap {
+				if slices.Contains(accounts, arg) {
+					clientapp.SendPrintBalanceCommand(clusterMap[cid], testSetIndex+1, arg)
+					continue interactionLoop
+				}
+			}
+			log.Warnf("Account %d not found in any cluster", arg)
+		case "print db", "db":
 			clientapp.SendPrintDBCommand(masterNodeMap, testSetIndex+1)
-		case "print view":
+		case "print status", "status":
+			clientapp.SendPrintStatusCommand(masterNodeMap, testSetIndex+1, 0)
+		case "print view", "view":
 			clientapp.SendPrintViewCommand(masterNodeMap, testSetIndex+1)
-		case "print performance":
+		case "print performance", "performance":
 			log.Infof("Printing performance metrics for test set %d", testSetIndex+1)
 			clientapp.PrintPerformanceMetrics(performanceMetrics)
-		case "print reshard":
+		case "print reshard", "reshard":
 			log.Infof("Print reshard command received for test set %d", testSetIndex+1)
-		case "print status":
-			clientapp.SendPrintStatusCommand(masterNodeMap, testSetIndex+1, 0)
 		case "reset":
 			log.Info("Reset command received")
 			performanceMetrics.Reset()

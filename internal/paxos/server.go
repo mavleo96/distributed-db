@@ -7,6 +7,7 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/database"
 	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/interfaces"
+	"github.com/mavleo96/2pc-mavleo96/internal/logger"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	"github.com/mavleo96/2pc-mavleo96/internal/timer"
@@ -29,7 +30,7 @@ type PaxosServer struct {
 	proposer     *Proposer
 	acceptor     *Acceptor
 	executor     interfaces.ExecutorInterface
-	logger       *Logger
+	logger       *logger.Logger
 	checkpointer *CheckpointManager
 	phaseManager *PhaseManager
 
@@ -114,7 +115,7 @@ func (s *PaxosServer) Reset(initBalance int64) {
 
 // CreatePaxosServer creates a new PaxosServer instance
 // Args: self, peerNodes (not self), bankDB
-func CreatePaxosServer(selfNode *models.Node, peerNodes models.NodeMap, parentConfig interfaces.ConfigInterface, bankDB *database.Database) *PaxosServer {
+func CreatePaxosServer(selfNode *models.Node, peerNodes models.NodeMap, parentConfig interfaces.ConfigInterface, bankDB *database.Database, loggerInstance *logger.Logger) *PaxosServer {
 
 	paxosConfig := CreatePaxosConfig(parentConfig, int64(len(peerNodes)+1), K)
 	stateLog := statelog.CreateStateLog(selfNode.ID)
@@ -122,11 +123,10 @@ func CreatePaxosServer(selfNode *models.Node, peerNodes models.NodeMap, parentCo
 
 	paxosTimer := timer.CreateSimpleTimer(minBackupTimeout, maxBackupTimeout)
 
-	logger := CreateLogger()
 	executorInstance := executor.CreateExecutor(stateLog, dedupTable, K, bankDB)
-	checkpointer := CreateCheckpointManager(selfNode.ID, stateLog, paxosConfig, executorInstance, logger)
+	checkpointer := CreateCheckpointManager(selfNode.ID, stateLog, paxosConfig, executorInstance, loggerInstance)
 	phaseManager := CreatePhaseManager(selfNode.ID, paxosTimer, stateLog, paxosConfig, checkpointer)
-	proposer := CreateProposer(selfNode.ID, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, logger, executorInstance)
+	proposer := CreateProposer(selfNode.ID, stateLog, paxosConfig, peerNodes, phaseManager, checkpointer, loggerInstance, executorInstance)
 	acceptor := CreateAcceptor(selfNode.ID, stateLog, paxosConfig, phaseManager, checkpointer, executorInstance)
 
 	server := PaxosServer{
@@ -139,7 +139,7 @@ func CreatePaxosServer(selfNode *models.Node, peerNodes models.NodeMap, parentCo
 		acceptor:     acceptor,
 		executor:     executorInstance,
 		checkpointer: checkpointer,
-		logger:       logger,
+		logger:       loggerInstance,
 		phaseManager: phaseManager,
 		wg:           sync.WaitGroup{},
 	}

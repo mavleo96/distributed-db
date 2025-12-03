@@ -2,20 +2,22 @@ package clientapp
 
 import (
 	"context"
+	"fmt"
+	"slices"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
-	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
+	"github.com/mavleo96/2pc-mavleo96/internal/utils"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	log "github.com/sirupsen/logrus"
-	"google.golang.org/protobuf/types/known/wrapperspb"
+	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 // SendPrintLogCommand sends a print log command to all nodes
 func SendPrintLogCommand(nodeMap map[string]*models.Node, testSet int64) error {
 	log.Info("Print log command received")
 	for _, node := range nodeMap {
-		// Capture node in closure to avoid variable capture issues
 		go func(n *models.Node) {
-			_, err := n.PaxosClient.PrintLog(context.Background(), &wrapperspb.Int64Value{Value: testSet})
+			_, err := n.PaxosClient.PrintLog(context.Background(), &emptypb.Empty{})
 			if err != nil {
 				log.Warnf("Error sending print log command to node %s: %v", n.ID, err)
 			}
@@ -24,13 +26,30 @@ func SendPrintLogCommand(nodeMap map[string]*models.Node, testSet int64) error {
 	return nil
 }
 
+// SendPrintBalanceCommand sends a print balance command to all nodes
+func SendPrintBalanceCommand(nodeMap map[string]*models.Node, testSet int64, accountID int64) error {
+	log.Info("Print balance command received")
+	outputString := fmt.Sprintf("%d:", accountID)
+	keys := utils.Keys(nodeMap)
+	slices.Sort(keys)
+	for _, nodeID := range keys {
+		node := nodeMap[nodeID]
+		resp, err := node.BankClient.PrintBalance(context.Background(), &bankpb.PrintRequest{TestSet: testSet, Parameter: accountID})
+		if err != nil {
+			log.Warnf("Error sending print balance command to node %s: %v", node.ID, err)
+		}
+		outputString += fmt.Sprintf(" %s: %d", node.ID, resp.Value)
+	}
+	fmt.Println(outputString)
+	return nil
+}
+
 // SendPrintDBCommand sends a print db command to all nodes
 func SendPrintDBCommand(nodeMap map[string]*models.Node, testSet int64) error {
 	log.Info("Print db command received")
 	for _, node := range nodeMap {
-		// Capture node in closure to avoid variable capture issues
 		go func(n *models.Node) {
-			_, err := n.PaxosClient.PrintDB(context.Background(), &wrapperspb.Int64Value{Value: testSet})
+			_, err := n.BankClient.PrintDB(context.Background(), &bankpb.PrintRequest{TestSet: testSet})
 			if err != nil {
 				log.Warnf("Error sending print db command to node %s: %v", n.ID, err)
 			}
@@ -47,9 +66,8 @@ func SendPrintStatusCommand(nodeMap map[string]*models.Node, testSet int64, sequ
 		log.Infof("Print status command received for %d", sequenceNum)
 	}
 	for _, node := range nodeMap {
-		// Capture node in closure to avoid variable capture issues
 		go func(n *models.Node) {
-			_, err := n.PaxosClient.PrintStatus(context.Background(), &paxospb.StatusRequest{TestSet: testSet, SequenceNum: sequenceNum})
+			_, err := n.BankClient.PrintStatus(context.Background(), &bankpb.PrintRequest{TestSet: testSet, Parameter: sequenceNum})
 			if err != nil {
 				log.Warnf("Error sending print status command to node %s: %v", n.ID, err)
 			}
@@ -62,9 +80,8 @@ func SendPrintStatusCommand(nodeMap map[string]*models.Node, testSet int64, sequ
 func SendPrintViewCommand(nodeMap map[string]*models.Node, testSet int64) error {
 	log.Info("Print view command received")
 	for _, node := range nodeMap {
-		// Capture node in closure to avoid variable capture issues
 		go func(n *models.Node) {
-			_, err := n.PaxosClient.PrintView(context.Background(), &wrapperspb.Int64Value{Value: testSet})
+			_, err := n.BankClient.PrintView(context.Background(), &bankpb.PrintRequest{TestSet: testSet})
 			if err != nil {
 				log.Warnf("Error sending print view command to node %s: %v", n.ID, err)
 			}

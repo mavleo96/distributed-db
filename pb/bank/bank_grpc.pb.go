@@ -24,10 +24,15 @@ const (
 	BankNode_TransferRequest_FullMethodName = "/pb.BankNode/TransferRequest"
 	BankNode_ForwardRequest_FullMethodName  = "/pb.BankNode/ForwardRequest"
 	BankNode_ReconfigureNode_FullMethodName = "/pb.BankNode/ReconfigureNode"
+	BankNode_ResetNode_FullMethodName       = "/pb.BankNode/ResetNode"
 	BankNode_LeaderFail_FullMethodName      = "/pb.BankNode/LeaderFail"
 	BankNode_Fail_FullMethodName            = "/pb.BankNode/Fail"
 	BankNode_Recover_FullMethodName         = "/pb.BankNode/Recover"
-	BankNode_ResetNode_FullMethodName       = "/pb.BankNode/ResetNode"
+	BankNode_PrintLog_FullMethodName        = "/pb.BankNode/PrintLog"
+	BankNode_PrintBalance_FullMethodName    = "/pb.BankNode/PrintBalance"
+	BankNode_PrintDB_FullMethodName         = "/pb.BankNode/PrintDB"
+	BankNode_PrintStatus_FullMethodName     = "/pb.BankNode/PrintStatus"
+	BankNode_PrintView_FullMethodName       = "/pb.BankNode/PrintView"
 )
 
 // BankNodeClient is the client API for BankNode service.
@@ -37,10 +42,15 @@ type BankNodeClient interface {
 	TransferRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*TransactionResponse, error)
 	ForwardRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	ReconfigureNode(ctx context.Context, in *wrapperspb.BoolValue, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	ResetNode(ctx context.Context, in *ResetRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	LeaderFail(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	Fail(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	Recover(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	ResetNode(ctx context.Context, in *ResetRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrintLog(ctx context.Context, in *PrintRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrintBalance(ctx context.Context, in *PrintRequest, opts ...grpc.CallOption) (*wrapperspb.Int64Value, error)
+	PrintDB(ctx context.Context, in *PrintRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrintStatus(ctx context.Context, in *PrintRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrintView(ctx context.Context, in *PrintRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type bankNodeClient struct {
@@ -78,6 +88,15 @@ func (c *bankNodeClient) ReconfigureNode(ctx context.Context, in *wrapperspb.Boo
 	return out, nil
 }
 
+func (c *bankNodeClient) ResetNode(ctx context.Context, in *ResetRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, BankNode_ResetNode_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *bankNodeClient) LeaderFail(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, BankNode_LeaderFail_FullMethodName, in, out, opts...)
@@ -105,9 +124,45 @@ func (c *bankNodeClient) Recover(ctx context.Context, in *emptypb.Empty, opts ..
 	return out, nil
 }
 
-func (c *bankNodeClient) ResetNode(ctx context.Context, in *ResetRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *bankNodeClient) PrintLog(ctx context.Context, in *PrintRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	out := new(emptypb.Empty)
-	err := c.cc.Invoke(ctx, BankNode_ResetNode_FullMethodName, in, out, opts...)
+	err := c.cc.Invoke(ctx, BankNode_PrintLog_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *bankNodeClient) PrintBalance(ctx context.Context, in *PrintRequest, opts ...grpc.CallOption) (*wrapperspb.Int64Value, error) {
+	out := new(wrapperspb.Int64Value)
+	err := c.cc.Invoke(ctx, BankNode_PrintBalance_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *bankNodeClient) PrintDB(ctx context.Context, in *PrintRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, BankNode_PrintDB_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *bankNodeClient) PrintStatus(ctx context.Context, in *PrintRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, BankNode_PrintStatus_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *bankNodeClient) PrintView(ctx context.Context, in *PrintRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, BankNode_PrintView_FullMethodName, in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -121,10 +176,15 @@ type BankNodeServer interface {
 	TransferRequest(context.Context, *TransactionRequest) (*TransactionResponse, error)
 	ForwardRequest(context.Context, *TransactionRequest) (*emptypb.Empty, error)
 	ReconfigureNode(context.Context, *wrapperspb.BoolValue) (*emptypb.Empty, error)
+	ResetNode(context.Context, *ResetRequest) (*emptypb.Empty, error)
 	LeaderFail(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	Fail(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	Recover(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
-	ResetNode(context.Context, *ResetRequest) (*emptypb.Empty, error)
+	PrintLog(context.Context, *PrintRequest) (*emptypb.Empty, error)
+	PrintBalance(context.Context, *PrintRequest) (*wrapperspb.Int64Value, error)
+	PrintDB(context.Context, *PrintRequest) (*emptypb.Empty, error)
+	PrintStatus(context.Context, *PrintRequest) (*emptypb.Empty, error)
+	PrintView(context.Context, *PrintRequest) (*emptypb.Empty, error)
 	mustEmbedUnimplementedBankNodeServer()
 }
 
@@ -141,6 +201,9 @@ func (UnimplementedBankNodeServer) ForwardRequest(context.Context, *TransactionR
 func (UnimplementedBankNodeServer) ReconfigureNode(context.Context, *wrapperspb.BoolValue) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ReconfigureNode not implemented")
 }
+func (UnimplementedBankNodeServer) ResetNode(context.Context, *ResetRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ResetNode not implemented")
+}
 func (UnimplementedBankNodeServer) LeaderFail(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method LeaderFail not implemented")
 }
@@ -150,8 +213,20 @@ func (UnimplementedBankNodeServer) Fail(context.Context, *emptypb.Empty) (*empty
 func (UnimplementedBankNodeServer) Recover(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Recover not implemented")
 }
-func (UnimplementedBankNodeServer) ResetNode(context.Context, *ResetRequest) (*emptypb.Empty, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method ResetNode not implemented")
+func (UnimplementedBankNodeServer) PrintLog(context.Context, *PrintRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrintLog not implemented")
+}
+func (UnimplementedBankNodeServer) PrintBalance(context.Context, *PrintRequest) (*wrapperspb.Int64Value, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrintBalance not implemented")
+}
+func (UnimplementedBankNodeServer) PrintDB(context.Context, *PrintRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrintDB not implemented")
+}
+func (UnimplementedBankNodeServer) PrintStatus(context.Context, *PrintRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrintStatus not implemented")
+}
+func (UnimplementedBankNodeServer) PrintView(context.Context, *PrintRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrintView not implemented")
 }
 func (UnimplementedBankNodeServer) mustEmbedUnimplementedBankNodeServer() {}
 
@@ -220,6 +295,24 @@ func _BankNode_ReconfigureNode_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BankNode_ResetNode_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).ResetNode(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_ResetNode_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).ResetNode(ctx, req.(*ResetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _BankNode_LeaderFail_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
@@ -274,20 +367,92 @@ func _BankNode_Recover_Handler(srv interface{}, ctx context.Context, dec func(in
 	return interceptor(ctx, in, info, handler)
 }
 
-func _BankNode_ResetNode_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ResetRequest)
+func _BankNode_PrintLog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrintRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(BankNodeServer).ResetNode(ctx, in)
+		return srv.(BankNodeServer).PrintLog(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: BankNode_ResetNode_FullMethodName,
+		FullMethod: BankNode_PrintLog_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(BankNodeServer).ResetNode(ctx, req.(*ResetRequest))
+		return srv.(BankNodeServer).PrintLog(ctx, req.(*PrintRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BankNode_PrintBalance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrintRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).PrintBalance(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_PrintBalance_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).PrintBalance(ctx, req.(*PrintRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BankNode_PrintDB_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrintRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).PrintDB(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_PrintDB_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).PrintDB(ctx, req.(*PrintRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BankNode_PrintStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrintRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).PrintStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_PrintStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).PrintStatus(ctx, req.(*PrintRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BankNode_PrintView_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrintRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).PrintView(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_PrintView_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).PrintView(ctx, req.(*PrintRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -312,6 +477,10 @@ var BankNode_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _BankNode_ReconfigureNode_Handler,
 		},
 		{
+			MethodName: "ResetNode",
+			Handler:    _BankNode_ResetNode_Handler,
+		},
+		{
 			MethodName: "LeaderFail",
 			Handler:    _BankNode_LeaderFail_Handler,
 		},
@@ -324,8 +493,24 @@ var BankNode_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _BankNode_Recover_Handler,
 		},
 		{
-			MethodName: "ResetNode",
-			Handler:    _BankNode_ResetNode_Handler,
+			MethodName: "PrintLog",
+			Handler:    _BankNode_PrintLog_Handler,
+		},
+		{
+			MethodName: "PrintBalance",
+			Handler:    _BankNode_PrintBalance_Handler,
+		},
+		{
+			MethodName: "PrintDB",
+			Handler:    _BankNode_PrintDB_Handler,
+		},
+		{
+			MethodName: "PrintStatus",
+			Handler:    _BankNode_PrintStatus_Handler,
+		},
+		{
+			MethodName: "PrintView",
+			Handler:    _BankNode_PrintView_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

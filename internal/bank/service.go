@@ -66,7 +66,7 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 		}
 
 		// Logger: Add received transaction request
-		// s.logger.AddReceivedTransactionRequest(req) TODO: Implement
+		s.logger.AddReceivedTransactionRequest(req)
 
 		// Start timer if request is not already accepted
 		if sequenceNum == 0 || s.PaxosServer.GetStateLog().GetPendingCount() > 0 {
@@ -84,13 +84,13 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 	// Ignore if proposer context not reset yet
 	select {
 	case <-s.PaxosServer.GetProposerCtx().Done():
-		log.Warnf("[TransferRequest] Proposer context cancelled/not reset yet; ignoring request %s", utils.LoggingString(req))
+		log.Warnf("[TransferRequest] Proposer context cancelled/not reset yet; ignoring request %s at %d", utils.LoggingString(req), time.Now().UnixMilli())
 		return EmptyTransactionResponse, status.Errorf(codes.Aborted, "proposer context cancelled/not reset yet")
 	default:
 	}
 
 	// Logger: Add received transaction request
-	// TODO: Implement
+	s.logger.AddReceivedTransactionRequest(req)
 
 	// Duplicate requests with same timestamp are not ignored since the reply could have been lost
 	result, executed := s.PaxosServer.GetDedupTable().GetResult(req.Sender, req.Timestamp)
@@ -102,7 +102,7 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 			Result:    result,
 		}
 		// Logger: Add sent transaction response
-		// TODO: Implement
+		s.logger.AddSentTransactionResponse(response)
 
 		return response, nil
 	}
@@ -139,7 +139,7 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 	}
 
 	// Logger: Add sent transaction response
-	// TODO: Implement
+	s.logger.AddSentTransactionResponse(response)
 
 	return response, nil
 }
@@ -165,8 +165,7 @@ func (s *BankServer) ReadOnlyRequest(ctx context.Context, req *bankpb.Transactio
 // ForwardToLeader forwards the request to the leader
 func (s *BankServer) ForwardToLeader(leader string, req *bankpb.TransactionRequest) {
 	// Logger: Add forwarded transaction request
-	// s.logger.AddForwardedTransactionRequest(req)
-	// TODO: Implement
+	s.logger.AddForwardedTransactionRequest(req)
 
 	// Forward request to leader
 	log.Infof("[ForwardToLeader] Forwarding request %s to leader %s", utils.LoggingString(req), leader)

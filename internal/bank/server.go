@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/database"
+	"github.com/mavleo96/2pc-mavleo96/internal/logger"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/paxos"
 	"github.com/mavleo96/2pc-mavleo96/internal/twopc"
@@ -18,6 +19,9 @@ type BankServer struct {
 	bankDB   *database.Database
 	config   *BankConfig
 	peers    models.NodeMap
+
+	// Logger
+	logger *logger.Logger
 
 	// Sub-servers
 	PaxosServer *paxos.PaxosServer
@@ -66,14 +70,16 @@ func NewBankServer(selfNode *models.Node, clusterMap models.ClusterNodeMap, shar
 	}
 
 	config := CreateBankConfig()
+	loggerInstance := logger.CreateLogger()
 
-	paxosServer := paxos.CreatePaxosServer(selfNode, peerNodes, config, bankDB)
+	paxosServer := paxos.CreatePaxosServer(selfNode, peerNodes, config, bankDB, loggerInstance)
 	twoPCServer := twopc.CreateTwoPCServer(selfNode, peerClusters, config, paxosServer)
 
 	return &BankServer{
 		Node:        selfNode,
 		config:      config,
 		peers:       peerNodes,
+		logger:      loggerInstance,
 		shardMap:    shardMap,
 		bankDB:      bankDB,
 		PaxosServer: paxosServer,

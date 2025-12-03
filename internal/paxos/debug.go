@@ -6,19 +6,14 @@ import (
 	"slices"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
-	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
 // PrintLog prints the accept log, last reply timestamp, and accepted messages
-func (s *PaxosServer) PrintLog(ctx context.Context, req *wrapperspb.Int64Value) (*emptypb.Empty, error) {
-	log.Infof("Printing log command received")
-
-	// TODO: Replace with actual test set number
-	fmt.Println("LOGS FOR TEST SET:", req.Value)
-
+func (s *PaxosServer) PrintLog(ctx context.Context, req *emptypb.Empty) (*emptypb.Empty, error) {
 	fmt.Println("Sent Prepare Messages:")
 	for _, message := range s.logger.GetSentPrepareMessages() {
 		fmt.Println(utils.FormattedLoggingString(message))
@@ -160,14 +155,31 @@ func (s *PaxosServer) PrintLog(ctx context.Context, req *wrapperspb.Int64Value) 
 	return &emptypb.Empty{}, nil
 }
 
-// PrintDB prints the database
-func (s *PaxosServer) PrintDB(ctx context.Context, req *wrapperspb.Int64Value) (*emptypb.Empty, error) {
-	log.Infof("Print database command received")
+// PrintBalance prints the balance of the server
+func (s *PaxosServer) PrintBalance(ctx context.Context, req *wrapperspb.Int64Value) (*wrapperspb.Int64Value, error) {
+	balance, err := s.executor.GetBalance(req.Value)
+	if err != nil {
+		return nil, err
+	}
 
-	fmt.Println("DATABASE FOR TEST SET:", req.Value)
+	return &wrapperspb.Int64Value{Value: balance}, nil
+}
+
+// PrintDB prints the database
+func (s *PaxosServer) PrintDB(ctx context.Context, req *emptypb.Empty) (*emptypb.Empty, error) {
 	dbState, err := s.executor.GetDBState()
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
+	}
+
+	// Find modified accounts from logger
+	modifiedAccounts := []int64{}
+	for _, request := range s.logger.GetReceivedTransactionRequests() {
+		t := request.Transaction
+		if t.Type == bankpb.Type_TYPE_SEND {
+			modifiedAccounts = append(modifiedAccounts, t.Sender)
+			modifiedAccounts = append(modifiedAccounts, t.Receiver)
+		}
 	}
 
 	// Sort client ids
@@ -176,19 +188,18 @@ func (s *PaxosServer) PrintDB(ctx context.Context, req *wrapperspb.Int64Value) (
 
 	// Print by client id
 	for _, clientID := range clientIDs {
-		fmt.Printf("Balance: %d: %d\n", clientID, dbState[clientID])
+		if slices.Contains(modifiedAccounts, clientID) {
+			fmt.Printf("Balance: %d: %d\n", clientID, dbState[clientID])
+		}
 	}
 	fmt.Println("")
 	return &emptypb.Empty{}, nil
 }
 
 // PrintStatus prints the status of the server
-func (s *PaxosServer) PrintStatus(ctx context.Context, req *paxospb.StatusRequest) (*emptypb.Empty, error) {
-	log.Infof("Print status command received")
-	fmt.Println("STATUS FOR TEST SET:", req.TestSet)
-
-	printRange := []int64{req.SequenceNum}
-	if req.SequenceNum == 0 {
+func (s *PaxosServer) PrintStatus(ctx context.Context, req *wrapperspb.Int64Value) (*emptypb.Empty, error) {
+	printRange := []int64{req.Value}
+	if req.Value == 0 {
 		log.Infof("[PrintStatus] Printing all sequence numbers in range (%d, %d)", s.stateLog.GetLastCheckpointedSequenceNum()+1, s.stateLog.MaxSequenceNum()+1)
 		printRange = utils.Range(s.stateLog.GetLastCheckpointedSequenceNum()+1, s.stateLog.MaxSequenceNum()+1)
 	}
@@ -206,11 +217,7 @@ func (s *PaxosServer) PrintStatus(ctx context.Context, req *paxospb.StatusReques
 }
 
 // PrintView prints the view of the server
-func (s *PaxosServer) PrintView(ctx context.Context, req *wrapperspb.Int64Value) (*emptypb.Empty, error) {
-	log.Infof("Print view command received")
-
-	fmt.Println("NEW VIEW MESSAGES FOR TEST SET:", req.Value)
-
+func (s *PaxosServer) PrintView(ctx context.Context, req *emptypb.Empty) (*emptypb.Empty, error) {
 	fmt.Println("Sent new view messages:")
 	for _, message := range s.logger.GetSentNewViewMessages() {
 		fmt.Println(utils.FormattedLoggingString(message))

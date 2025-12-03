@@ -21,15 +21,11 @@ service PaxosNode {
     rpc CatchupRequest (CatchupRequestMessage) returns (CatchupMessage);
     rpc GetCheckpoint (GetCheckpointMessage) returns (Checkpoint);
 
-    rpc PrintLog (google.protobuf.Int64Value) returns (google.protobuf.Empty);
-    rpc PrintDB (google.protobuf.Int64Value) returns (google.protobuf.Empty);
-    rpc PrintStatus (StatusRequest) returns (google.protobuf.Empty);
-    rpc PrintView (google.protobuf.Int64Value) returns (google.protobuf.Empty);
-}
-
-message StatusRequest {
-    int64 testSet = 1;
-    int64 sequenceNum = 2;
+    rpc PrintLog (google.protobuf.Empty) returns (google.protobuf.Empty);
+    rpc PrintBalance (google.protobuf.Int64Value) returns (google.protobuf.Int64Value);
+    rpc PrintDB (google.protobuf.Empty) returns (google.protobuf.Empty);
+    rpc PrintStatus (google.protobuf.Int64Value) returns (google.protobuf.Empty);
+    rpc PrintView (google.protobuf.Empty) returns (google.protobuf.Empty);
 }
 
 // ---------- Prepare ----------

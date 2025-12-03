@@ -1,4 +1,4 @@
-package paxos
+package logger
 
 import (
 	"sync"
@@ -7,6 +7,7 @@ import (
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
+// Logger is the logger for the server
 type Logger struct {
 	mutex                          sync.RWMutex
 	sentPrepareMessages            []*paxospb.PrepareMessage
