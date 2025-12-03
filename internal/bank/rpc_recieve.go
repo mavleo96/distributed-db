@@ -13,7 +13,7 @@ import (
 
 // ForwardRequest handles the forward request and forwards it to the leader
 func (s *BankServer) ForwardRequest(ctx context.Context, req *bankpb.TransactionRequest) (*emptypb.Empty, error) {
-	if !s.config.Alive {
+	if !s.config.GetAlive() {
 		log.Warnf("[ForwardRequest] Node %s is not alive", s.ID)
 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 	}

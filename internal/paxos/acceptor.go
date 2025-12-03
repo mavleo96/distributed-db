@@ -1,6 +1,7 @@
 package paxos
 
 import (
+	"github.com/mavleo96/2pc-mavleo96/internal/interfaces"
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	log "github.com/sirupsen/logrus"
 )
@@ -14,7 +15,7 @@ type Acceptor struct {
 	// Components
 	phaseManager *PhaseManager
 	checkpointer *CheckpointManager
-	executor     ExecutorInterface
+	executor     interfaces.ExecutorInterface
 }
 
 // Reset resets the acceptor
@@ -23,7 +24,7 @@ func (a *Acceptor) Reset() {
 }
 
 // CreateAcceptor creates a new acceptor
-func CreateAcceptor(id string, stateLog *statelog.StateLog, config *PaxosConfig, phaseManager *PhaseManager, checkpointer *CheckpointManager, executor ExecutorInterface) *Acceptor {
+func CreateAcceptor(id string, stateLog *statelog.StateLog, config *PaxosConfig, phaseManager *PhaseManager, checkpointer *CheckpointManager, executor interfaces.ExecutorInterface) *Acceptor {
 	return &Acceptor{
 		id:           id,
 		stateLog:     stateLog,

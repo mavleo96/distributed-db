@@ -3,6 +3,7 @@ package paxos
 import (
 	"sync"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/interfaces"
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
@@ -15,7 +16,7 @@ type CheckpointManager struct {
 	config   *PaxosConfig
 
 	// Component
-	executor ExecutorInterface
+	executor interfaces.ExecutorInterface
 	logger   *Logger
 
 	// checkpoints
@@ -58,7 +59,7 @@ func (c *CheckpointManager) Reset() {
 }
 
 // CreateCheckpointManager creates a new check point manager
-func CreateCheckpointManager(id string, stateLog *statelog.StateLog, config *PaxosConfig, executor ExecutorInterface, logger *Logger) *CheckpointManager {
+func CreateCheckpointManager(id string, stateLog *statelog.StateLog, config *PaxosConfig, executor interfaces.ExecutorInterface, logger *Logger) *CheckpointManager {
 	return &CheckpointManager{
 		mutex:                sync.RWMutex{},
 		id:                   id,

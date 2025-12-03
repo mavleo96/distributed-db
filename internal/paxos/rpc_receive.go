@@ -14,7 +14,7 @@ import (
 // PrepareRequest logs the prepare request and forwards it to the handler
 func (s *PaxosServer) PrepareRequest(ctx context.Context, req *paxospb.PrepareMessage) (*paxospb.AckMessage, error) {
 	// Ignore if not alive
-	if !s.config.Alive {
+	if !s.config.GetAlive() {
 		log.Warnf("[PrepareRequest] Node %s is not alive", s.id)
 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 	}
@@ -37,7 +37,7 @@ func (s *PaxosServer) PrepareRequest(ctx context.Context, req *paxospb.PrepareMe
 // AcceptRequest logs the accept request and forwards it to the handler
 func (s *PaxosServer) AcceptRequest(ctx context.Context, req *paxospb.AcceptMessage) (*paxospb.AcceptedMessage, error) {
 	// Ignore if not alive
-	if !s.config.Alive {
+	if !s.config.GetAlive() {
 		log.Warnf("[AcceptRequest] Node %s is not alive", s.id)
 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 	}
@@ -60,7 +60,7 @@ func (s *PaxosServer) AcceptRequest(ctx context.Context, req *paxospb.AcceptMess
 // CommitRequest logs the commit request and forwards it to the handler
 func (s *PaxosServer) CommitRequest(ctx context.Context, req *paxospb.CommitMessage) (*emptypb.Empty, error) {
 	// Ignore if not alive
-	if !s.config.Alive {
+	if !s.config.GetAlive() {
 		log.Warnf("[CommitRequest] Node %s is not alive", s.id)
 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 	}
@@ -74,7 +74,7 @@ func (s *PaxosServer) CommitRequest(ctx context.Context, req *paxospb.CommitMess
 
 // NewViewRequest handles the new view request rpc on server side
 func (s *PaxosServer) NewViewRequest(req *paxospb.NewViewMessage, stream paxospb.PaxosNode_NewViewRequestServer) error {
-	if !s.config.Alive {
+	if !s.config.GetAlive() {
 		log.Warnf("[NewViewRequest] Node %s is not alive", s.id)
 		return status.Errorf(codes.Unavailable, "node not alive")
 	}
@@ -118,7 +118,7 @@ func (s *PaxosServer) NewViewRequest(req *paxospb.NewViewMessage, stream paxospb
 
 // CheckpointRequest handles the checkpoint request and forwards it to the handler
 func (s *PaxosServer) CheckpointRequest(ctx context.Context, req *paxospb.CheckpointMessage) (*emptypb.Empty, error) {
-	if !s.config.Alive {
+	if !s.config.GetAlive() {
 		log.Warnf("[CheckpointRequest] Node %s is not alive", s.id)
 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 	}
@@ -134,7 +134,7 @@ func (s *PaxosServer) CheckpointRequest(ctx context.Context, req *paxospb.Checkp
 
 // // ForwardRequest handles the forward request and forwards it to the leader
 // func (s *PaxosServer) ForwardRequest(ctx context.Context, req *bankpb.TransactionRequest) (*emptypb.Empty, error) {
-// 	if !s.config.Alive {
+// 	if !s.config.GetAlive() {
 // 		log.Warnf("[ForwardRequest] Node %s is not alive", s.id)
 // 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 // 	}
@@ -165,7 +165,7 @@ func (s *PaxosServer) CheckpointRequest(ctx context.Context, req *paxospb.Checkp
 // CatchupRequest handles the catchup request and returns the committed records
 func (s *PaxosServer) CatchupRequest(ctx context.Context, req *paxospb.CatchupRequestMessage) (*paxospb.CatchupMessage, error) {
 	// Ignore if not alive
-	if !s.config.Alive {
+	if !s.config.GetAlive() {
 		log.Warnf("[CatchupRequest] Node %s is not alive", s.id)
 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 	}
@@ -225,7 +225,7 @@ func (s *PaxosServer) CatchupRequest(ctx context.Context, req *paxospb.CatchupRe
 
 // GetCheckpoint handles the get checkpoint request and returns the checkpoint
 func (s *PaxosServer) GetCheckpoint(ctx context.Context, req *paxospb.GetCheckpointMessage) (*paxospb.Checkpoint, error) {
-	if !s.config.Alive {
+	if !s.config.GetAlive() {
 		log.Warnf("[GetCheckpoint] Node %s is not alive", s.id)
 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 	}

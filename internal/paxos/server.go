@@ -6,6 +6,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/database"
 	"github.com/mavleo96/2pc-mavleo96/internal/executor"
+	"github.com/mavleo96/2pc-mavleo96/internal/interfaces"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
 	"github.com/mavleo96/2pc-mavleo96/internal/timer"
@@ -27,7 +28,7 @@ type PaxosServer struct {
 	// Component Managers
 	proposer     *Proposer
 	acceptor     *Acceptor
-	executor     *executor.Executor
+	executor     interfaces.ExecutorInterface
 	logger       *Logger
 	checkpointer *CheckpointManager
 	phaseManager *PhaseManager
@@ -59,6 +60,10 @@ func (s *PaxosServer) Start(ctx context.Context) {
 
 func (s *PaxosServer) GetProposerCtx() context.Context {
 	return s.phaseManager.GetProposerCtx()
+}
+
+func (s *PaxosServer) CancelProposerCtx() {
+	s.phaseManager.CancelProposerCtx()
 }
 
 func (s *PaxosServer) GetTimerCtx() context.Context {
@@ -93,10 +98,6 @@ func (s *PaxosServer) GetBallotNumber() *cpb.BallotNumber {
 	return s.phaseManager.GetBallotNumber()
 }
 
-func (s *PaxosServer) GetConfig() *PaxosConfig {
-	return s.config
-}
-
 // Builder and Reset methods
 
 // Reset resets the paxos server
@@ -113,9 +114,9 @@ func (s *PaxosServer) Reset(initBalance int64) {
 
 // CreatePaxosServer creates a new PaxosServer instance
 // Args: self, peerNodes (not self), bankDB
-func CreatePaxosServer(selfNode *models.Node, peerNodes models.NodeMap, bankDB *database.Database) *PaxosServer {
+func CreatePaxosServer(selfNode *models.Node, peerNodes models.NodeMap, parentConfig interfaces.ConfigInterface, bankDB *database.Database) *PaxosServer {
 
-	paxosConfig := CreatePaxosConfig(int64(len(peerNodes)+1), K)
+	paxosConfig := CreatePaxosConfig(parentConfig, int64(len(peerNodes)+1), K)
 	stateLog := statelog.CreateStateLog(selfNode.ID)
 	dedupTable := statelog.CreateDedupTable()
 

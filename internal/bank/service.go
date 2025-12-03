@@ -16,7 +16,7 @@ import (
 
 // TransferRequest is a RPC handler for the TransferRequest service
 func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.TransactionRequest) (*bankpb.TransactionResponse, error) {
-	if !s.config.Alive {
+	if !s.config.GetAlive() {
 		log.Warnf("Node %s is not alive", s.ID)
 		return nil, status.Errorf(codes.Unavailable, "node not alive")
 	}

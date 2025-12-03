@@ -67,8 +67,8 @@ func NewBankServer(selfNode *models.Node, clusterMap models.ClusterNodeMap, shar
 
 	config := CreateBankConfig()
 
-	paxosServer := paxos.CreatePaxosServer(selfNode, peerNodes, bankDB)
-	twoPCServer := twopc.CreateTwoPCServer(selfNode, peerClusters, paxosServer)
+	paxosServer := paxos.CreatePaxosServer(selfNode, peerNodes, config, bankDB)
+	twoPCServer := twopc.CreateTwoPCServer(selfNode, peerClusters, config, paxosServer)
 
 	return &BankServer{
 		Node:        selfNode,

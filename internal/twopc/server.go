@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/interfaces"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/paxos"
 	twopcpb "github.com/mavleo96/2pc-mavleo96/pb/twopc"
@@ -45,8 +46,8 @@ func (s *TwoPCServer) Reset() {
 }
 
 // CreateTwoPCServer creates a new TwoPCServer instance
-func CreateTwoPCServer(selfNode *models.Node, clusterMap models.ClusterNodeMap, paxosServer *paxos.PaxosServer) *TwoPCServer {
-	config := CreateTwoPCConfig()
+func CreateTwoPCServer(selfNode *models.Node, clusterMap models.ClusterNodeMap, parentConfig interfaces.ConfigInterface, paxosServer *paxos.PaxosServer) *TwoPCServer {
+	config := CreateTwoPCConfig(parentConfig)
 	peerClusterTracker := CreatePeerClusterTracker(clusterMap)
 
 	server := TwoPCServer{

@@ -12,7 +12,7 @@ import (
 // ReconfigureNode reconfigures the node to active or inactive
 func (s *BankServer) ReconfigureNode(ctx context.Context, status *wrapperspb.BoolValue) (*emptypb.Empty, error) {
 	// If node status is already the same, return
-	if s.config.Alive == status.Value {
+	if s.config.GetAlive() == status.Value {
 		return &emptypb.Empty{}, nil
 	}
 
@@ -20,14 +20,12 @@ func (s *BankServer) ReconfigureNode(ctx context.Context, status *wrapperspb.Boo
 	// TODO: Atomicity issue here
 	if status.Value {
 		s.PaxosServer.InitiateCatchupHandler()
-		s.config.Alive = true
-		s.PaxosServer.GetConfig().Alive = true
+		s.config.SetAlive(true)
 	} else {
-		s.config.Alive = false
 		s.PaxosServer.GetTimer().StopIfRunning()
-		s.PaxosServer.GetConfig().Alive = false
+		s.config.SetAlive(false)
 	}
-	log.Warnf("Node %s status changed to %v", s.ID, s.config.Alive)
+	log.Warnf("Node %s status changed to %v", s.ID, s.config.GetAlive())
 	return &emptypb.Empty{}, nil
 }
 
@@ -43,10 +41,15 @@ func (s *BankServer) ResetNode(ctx context.Context, req *bankpb.ResetRequest) (*
 // LeaderFail overrides the leader of the cluster
 func (s *BankServer) LeaderFail(ctx context.Context, in *emptypb.Empty) (*emptypb.Empty, error) {
 	log.Infof("Leader failing for cluster %s", s.ID)
-	s.PaxosServer.KillLeader(ctx, &emptypb.Empty{})
-	s.config.Alive = s.PaxosServer.GetConfig().Alive
 
-	log.Warnf("Node %s status changed to %v", s.ID, s.config.Alive)
+	if !s.PaxosServer.IsLeader() {
+		return &emptypb.Empty{}, nil
+	}
+	s.config.SetAlive(false)
+	s.PaxosServer.CancelProposerCtx()
+	s.PaxosServer.GetTimer().StopIfRunning()
+
+	log.Warnf("Node %s status changed to %v", s.ID, s.config.GetAlive())
 
 	return &emptypb.Empty{}, nil
 }
@@ -54,11 +57,10 @@ func (s *BankServer) LeaderFail(ctx context.Context, in *emptypb.Empty) (*emptyp
 // Fail overrides the node to fail
 func (s *BankServer) Fail(ctx context.Context, in *emptypb.Empty) (*emptypb.Empty, error) {
 	log.Infof("Failing node %s", s.ID)
-	s.config.Alive = false
+	s.config.SetAlive(false)
 	s.PaxosServer.GetTimer().StopIfRunning()
-	s.PaxosServer.GetConfig().Alive = false
 
-	log.Warnf("Node %s status changed to %v", s.ID, s.config.Alive)
+	log.Warnf("Node %s status changed to %v", s.ID, s.config.GetAlive())
 
 	return &emptypb.Empty{}, nil
 }
@@ -67,10 +69,9 @@ func (s *BankServer) Fail(ctx context.Context, in *emptypb.Empty) (*emptypb.Empt
 func (s *BankServer) Recover(ctx context.Context, in *emptypb.Empty) (*emptypb.Empty, error) {
 	log.Infof("Recovering node %s", s.ID)
 	s.PaxosServer.InitiateCatchupHandler()
-	s.config.Alive = true
-	s.PaxosServer.GetConfig().Alive = true
+	s.config.SetAlive(true)
 
-	log.Warnf("Node %s status changed to %v", s.ID, s.config.Alive)
+	log.Warnf("Node %s status changed to %v", s.ID, s.config.GetAlive())
 
 	return &emptypb.Empty{}, nil
 }
