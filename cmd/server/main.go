@@ -10,8 +10,8 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/appconfig"
 	"github.com/mavleo96/2pc-mavleo96/internal/bank"
-	"github.com/mavleo96/2pc-mavleo96/internal/config"
 	"github.com/mavleo96/2pc-mavleo96/internal/database"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/paxos"
@@ -30,19 +30,19 @@ func main() {
 
 	// Load configurations
 	// Peer nodes and their addresses, clients, database directory are read from config file
-	cfg, err := config.ParseConfig(*configPath)
+	cfg, err := appconfig.ParseSystemConfig(*configPath)
 	if err != nil {
 		log.Fatal(err)
 	}
-	clusterMap, err := models.GetClusterMap(cfg.Nodes, cfg.Accounts)
+	clusterMap, err := appconfig.GetClusterMap(cfg.Nodes)
 	if err != nil {
 		log.Fatal(err)
 	}
-	masterNodeMap, err := models.ClusterMapToNodeMap(clusterMap)
+	masterNodeMap, err := appconfig.ClusterMapToMasterNodeMap(clusterMap)
 	if err != nil {
 		log.Fatal(err)
 	}
-	shardMap, err := models.GetShardMap(cfg.Accounts)
+	shardMap, err := appconfig.GetShardMap(cfg.Accounts)
 	if err != nil {
 		log.Fatal(err)
 	}

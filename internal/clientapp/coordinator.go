@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/appconfig"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
@@ -15,7 +16,7 @@ import (
 // Coordinator is the main function that runs the test set loop
 func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[string][]int64, testSetCh chan TestSet, resetCh chan bool, performanceMetrics *PerformanceMetrics) {
 	// Convert cluster map to node map
-	masterNodeMap, err := models.ClusterMapToNodeMap(clusterMap)
+	masterNodeMap, err := appconfig.ClusterMapToMasterNodeMap(clusterMap)
 	if err != nil {
 		log.Fatal(err)
 	}

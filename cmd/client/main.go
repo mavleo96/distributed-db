@@ -12,9 +12,8 @@ import (
 
 	log "github.com/sirupsen/logrus"
 
+	"github.com/mavleo96/2pc-mavleo96/internal/appconfig"
 	"github.com/mavleo96/2pc-mavleo96/internal/clientapp"
-	"github.com/mavleo96/2pc-mavleo96/internal/config"
-	"github.com/mavleo96/2pc-mavleo96/internal/models"
 )
 
 func main() {
@@ -24,22 +23,22 @@ func main() {
 	flag.Parse()
 
 	// Parse Config
-	cfg, err := config.ParseConfig("./configs/config.yaml")
+	cfg, err := appconfig.ParseSystemConfig("./configs/config.yaml")
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println(cfg)
 
 	// Create map of cluster structs
-	clusterMap, err := models.GetClusterMap(cfg.Nodes, cfg.Accounts)
+	clusterMap, err := appconfig.GetClusterMap(cfg.Nodes)
 	if err != nil {
 		log.Fatal(err)
 	}
-	masterNodeMap, err := models.ClusterMapToNodeMap(clusterMap)
+	masterNodeMap, err := appconfig.ClusterMapToMasterNodeMap(clusterMap)
 	if err != nil {
 		log.Fatal(err)
 	}
-	shardMap, err := models.GetShardMap(cfg.Accounts)
+	shardMap, err := appconfig.GetShardMap(cfg.Accounts)
 	if err != nil {
 		log.Fatal(err)
 	}
