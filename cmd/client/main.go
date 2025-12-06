@@ -15,7 +15,9 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/appconfig"
 	"github.com/mavleo96/2pc-mavleo96/internal/clientapp"
+	"github.com/mavleo96/2pc-mavleo96/internal/reshard"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 )
 
 func main() {
@@ -157,6 +159,10 @@ interactionLoop:
 			clientapp.PrintPerformanceMetrics(performanceMetrics)
 		case "print reshard", "reshard":
 			log.Infof("Print reshard command received for test set %d", testSetIndex+1)
+			flattenedTransactions := flattenTransactionsList(testSets[testSetIndex].TransactionsLists)
+			newShardMap := reshard.Reshard(shardMap, flattenedTransactions)
+			changes := reshard.ComputeChangesInPartitionMapping(shardMap, newShardMap)
+			fmt.Println("Changes in partition mapping:", changes)
 		case "reset":
 			performanceMetrics.Reset()
 			clientapp.SendResetCommand(masterNodeMap, initBalance)
@@ -170,4 +176,12 @@ interactionLoop:
 	cancel()
 	wg.Wait()
 	log.Info("Main: Main routine exiting...")
+}
+
+func flattenTransactionsList(transactions [][]*bankpb.Transaction) []*bankpb.Transaction {
+	flattenedTransactions := make([]*bankpb.Transaction, 0)
+	for _, transaction := range transactions {
+		flattenedTransactions = append(flattenedTransactions, transaction...)
+	}
+	return flattenedTransactions
 }

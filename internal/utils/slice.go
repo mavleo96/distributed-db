@@ -49,11 +49,20 @@ func Min[T cmp.Ordered](slice []T) T {
 	return min
 }
 
+// Sum returns the sum of a slice
+func Sum[T cmp.Ordered](slice []T) T {
+	sum := *new(T)
+	for _, v := range slice {
+		sum += v
+	}
+	return sum
+}
+
 // Range returns a slice of integers from start to end
-func Range(start, end int64) []int64 {
-	slice := make([]int64, end-start)
+func Range[T int | int64](start, end T) []T {
+	slice := make([]T, end-start)
 	for i := range slice {
-		slice[i] = start + int64(i)
+		slice[i] = start + T(i)
 	}
 	return slice
 }
@@ -74,6 +83,15 @@ func Values[K comparable, V any](m map[K]V) []V {
 		values = append(values, v)
 	}
 	return values
+}
+
+// Count returns the number of occurrences of each element in a slice
+func Count[T comparable](slice []T) map[T]int {
+	m := make(map[T]int)
+	for _, v := range slice {
+		m[v]++
+	}
+	return m
 }
 
 // MergeMaps merges multiple maps into a new map without conflicting keys
