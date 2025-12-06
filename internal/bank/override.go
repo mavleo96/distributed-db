@@ -30,7 +30,7 @@ func (s *BankServer) ReconfigureNode(ctx context.Context, status *wrapperspb.Boo
 }
 
 // ResetNode resets the server state and database
-func (s *BankServer) ResetNode(ctx context.Context, req *bankpb.ResetRequest) (*emptypb.Empty, error) {
+func (s *BankServer) ResetNode(ctx context.Context, req *bankpb.ResetRequestMessage) (*emptypb.Empty, error) {
 	log.Infof("Resetting node %s", s.ID)
 	// Reset server state
 	s.Reset(req.InitBalance)

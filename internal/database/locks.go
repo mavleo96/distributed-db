@@ -9,14 +9,15 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-type lockManager struct {
+// LockManager is a manager for locks
+type LockManager struct {
 	mu          sync.Mutex
 	locks       map[int64]*sync.Mutex // map[accountID]lock
 	activeLocks map[[32]byte][]int64  // map[transactionHash]accountIDs
 }
 
-// initLocks initializes the locks for the given account IDs.
-func (lm *lockManager) initLocks(accountIDs []int64) {
+// InitLocks initializes the locks for the given account IDs.
+func (lm *LockManager) CreateLocks(accountIDs []int64) {
 	lm.mu.Lock()
 	defer lm.mu.Unlock()
 	for _, id := range accountIDs {
@@ -24,8 +25,17 @@ func (lm *lockManager) initLocks(accountIDs []int64) {
 	}
 }
 
-// acquireLocks acquires the lock for the given transaction.
-func (lm *lockManager) acquireLocks(req *bankpb.TransactionRequest) bool {
+// DeleteLocks deletes the locks for the given account IDs.
+func (lm *LockManager) DeleteLocks(accountIDs []int64) {
+	lm.mu.Lock()
+	defer lm.mu.Unlock()
+	for _, id := range accountIDs {
+		delete(lm.locks, id)
+	}
+}
+
+// AcquireLocks acquires the lock for the given transaction.
+func (lm *LockManager) AcquireLocks(req *bankpb.TransactionRequest) bool {
 	lm.mu.Lock()
 	defer lm.mu.Unlock()
 	hash := utils.To32Byte(crypto.DigestAny(req))
@@ -35,11 +45,16 @@ func (lm *lockManager) acquireLocks(req *bankpb.TransactionRequest) bool {
 
 	t := req.Transaction
 	accountIDs := []int64{t.Sender}
-	if t.Receiver != 0 {
+	if t.Receiver != int64(0) {
 		accountIDs = append(accountIDs, t.Receiver)
 	}
 	for i, id := range accountIDs {
-		if !lm.locks[id].TryLock() {
+		lock, ok := lm.locks[id]
+		if !ok {
+			log.Fatalf("[AcquireLocks] Lock not found for account ID %d", id)
+			return false
+		}
+		if !lock.TryLock() {
 			for j := range i {
 				lm.locks[accountIDs[j]].Unlock()
 			}
@@ -51,8 +66,8 @@ func (lm *lockManager) acquireLocks(req *bankpb.TransactionRequest) bool {
 	return true
 }
 
-// releaseLocks releases the locks for the given transaction.
-func (lm *lockManager) releaseLocks(req *bankpb.TransactionRequest) {
+// ReleaseLocks releases the locks for the given transaction.
+func (lm *LockManager) ReleaseLocks(req *bankpb.TransactionRequest) {
 	lm.mu.Lock()
 	defer lm.mu.Unlock()
 	hash := utils.To32Byte(crypto.DigestAny(req))
@@ -65,8 +80,20 @@ func (lm *lockManager) releaseLocks(req *bankpb.TransactionRequest) {
 	}
 }
 
-// releaseAllLocks releases all locks.
-func (lm *lockManager) releaseAllLocks() {
+// ReleaseStaleLocks releases the stale locks.
+func (lm *LockManager) ReleaseStaleLocks() {
+	lm.mu.Lock()
+	defer lm.mu.Unlock()
+	// for hash, lockSlice := range lm.activeLocks {
+	// 	for _, id := range lockSlice {
+	// 		lm.locks[id].Unlock()
+	// 	}
+	// }
+	// delete(lm.activeLocks, hash)
+}
+
+// ReleaseAllLocks releases all locks.
+func (lm *LockManager) ReleaseAllLocks() {
 	lm.mu.Lock()
 	defer lm.mu.Unlock()
 	for hash, lockSlice := range lm.activeLocks {
@@ -77,9 +104,9 @@ func (lm *lockManager) releaseAllLocks() {
 	}
 }
 
-// createLockManager creates a new lock manager.
-func createLockManager() *lockManager {
-	return &lockManager{
+// CreateLockManager creates a new lock manager.
+func CreateLockManager() *LockManager {
+	return &LockManager{
 		mu:          sync.Mutex{},
 		locks:       make(map[int64]*sync.Mutex),
 		activeLocks: make(map[[32]byte][]int64),

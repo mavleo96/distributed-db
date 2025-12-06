@@ -36,16 +36,4 @@ nodes:
     clusterid: "c3"
     address: "localhost:5009"
 
-accounts:
-  c1:
-    start: 1
-    end: 3000
-  c2:
-    start: 3001
-    end: 6000
-  c3:
-    start: 6001
-    end: 9000
-
 db_dir: ./data
-init_balance: 10

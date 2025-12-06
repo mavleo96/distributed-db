@@ -11,7 +11,7 @@ import (
 )
 
 // PrintLog prints the log of the server
-func (s *BankServer) PrintLog(ctx context.Context, req *bankpb.PrintRequest) (*emptypb.Empty, error) {
+func (s *BankServer) PrintLog(ctx context.Context, req *bankpb.PrintRequestMessage) (*emptypb.Empty, error) {
 	log.Infof("Print log command received")
 
 	fmt.Printf("LOG IN TEST SET %d:\n", req.TestSet)
@@ -19,7 +19,7 @@ func (s *BankServer) PrintLog(ctx context.Context, req *bankpb.PrintRequest) (*e
 }
 
 // PrintBalance prints the balance of the server
-func (s *BankServer) PrintBalance(ctx context.Context, req *bankpb.PrintRequest) (*wrapperspb.Int64Value, error) {
+func (s *BankServer) PrintBalance(ctx context.Context, req *bankpb.PrintRequestMessage) (*wrapperspb.Int64Value, error) {
 	log.Infof("Print balance command received")
 
 	fmt.Printf("BALANCE FOR %d IN TEST SET %d:\n", req.Parameter, req.TestSet)
@@ -33,7 +33,7 @@ func (s *BankServer) PrintBalance(ctx context.Context, req *bankpb.PrintRequest)
 }
 
 // PrintDB prints the database of the server
-func (s *BankServer) PrintDB(ctx context.Context, req *bankpb.PrintRequest) (*emptypb.Empty, error) {
+func (s *BankServer) PrintDB(ctx context.Context, req *bankpb.PrintRequestMessage) (*emptypb.Empty, error) {
 	log.Infof("Print database command received")
 
 	fmt.Printf("DATABASE IN TEST SET %d:\n", req.TestSet)
@@ -41,7 +41,7 @@ func (s *BankServer) PrintDB(ctx context.Context, req *bankpb.PrintRequest) (*em
 }
 
 // PrintStatus prints the status of the server
-func (s *BankServer) PrintStatus(ctx context.Context, req *bankpb.PrintRequest) (*emptypb.Empty, error) {
+func (s *BankServer) PrintStatus(ctx context.Context, req *bankpb.PrintRequestMessage) (*emptypb.Empty, error) {
 	log.Infof("Print status command received")
 
 	fmt.Printf("STATUS IN TEST SET %d:\n", req.TestSet)
@@ -49,7 +49,7 @@ func (s *BankServer) PrintStatus(ctx context.Context, req *bankpb.PrintRequest) 
 }
 
 // PrintView prints the view of the server
-func (s *BankServer) PrintView(ctx context.Context, req *bankpb.PrintRequest) (*emptypb.Empty, error) {
+func (s *BankServer) PrintView(ctx context.Context, req *bankpb.PrintRequestMessage) (*emptypb.Empty, error) {
 	log.Infof("Print view command received")
 
 	fmt.Printf("NEW VIEW MESSAGES IN TEST SET %d:\n", req.TestSet)

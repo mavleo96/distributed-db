@@ -2,7 +2,6 @@ package clientapp
 
 import (
 	"context"
-	"slices"
 	"sync"
 	"time"
 
@@ -14,7 +13,7 @@ import (
 )
 
 // Coordinator is the main function that runs the test set loop
-func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[string][]int64, testSetCh chan TestSet, resetCh chan bool, performanceMetrics *PerformanceMetrics) {
+func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[int64]string, testSetCh chan TestSet, resetCh chan bool, performanceMetrics *PerformanceMetrics) {
 	// Convert cluster map to node map
 	masterNodeMap, err := appconfig.ClusterMapToMasterNodeMap(clusterMap)
 	if err != nil {
@@ -37,19 +36,12 @@ func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNo
 		sender := t.Sender
 
 		// Identify cluster and leader node
-		var leaderNode string
-		var clusterID string
-		var cluster map[string]*models.Node
-		for cid, accounts := range shardMap {
-			if slices.Contains(accounts, sender) {
-				leaderMutex.RLock()
-				leaderNode = leaderNodes[cid]
-				leaderMutex.RUnlock()
-				clusterID = cid
-				cluster = clusterMap[cid]
-				break
-			}
-		}
+		// TODO: concurrent map access violation
+		clusterID := shardMap[sender]
+		cluster := clusterMap[clusterID]
+		leaderMutex.RLock()
+		leaderNode := leaderNodes[clusterID]
+		leaderMutex.RUnlock()
 
 		// Assign timestamp to transaction
 		timestampMutex.Lock()

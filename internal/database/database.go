@@ -12,14 +12,16 @@ import (
 type Database struct {
 	mu sync.Mutex
 	db *bbolt.DB
-	lm *lockManager
+	lm *LockManager
 }
 
 // Init initializes the database and the lock manager.
-func (d *Database) Init(dbPath string, accountIDs []int64, initBalance int64) error {
+func (d *Database) Init(dbPath string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
 	// Create locks for each account
-	d.lm = createLockManager()
-	d.lm.initLocks(accountIDs)
+	d.lm = CreateLockManager()
 
 	// Open the database
 	boltDB, err := bbolt.Open(dbPath, 0600, nil)
@@ -37,16 +39,61 @@ func (d *Database) Init(dbPath string, accountIDs []int64, initBalance int64) er
 			return err
 		}
 
-		// Add each account with an initial balance
-		b := tx.Bucket([]byte("balances"))
-		for _, id := range accountIDs {
-			if err = b.Put(utils.Int64ToBytes(id), utils.Int64ToBytes(initBalance)); err != nil {
-				return err
-			}
-		}
 		return nil
 	})
 	return err
+}
+
+// CreateAccounts creates the accounts in the database.
+func (d *Database) CreateAccounts(accounts map[int64]int64) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	// Create locks for each account
+	d.lm = CreateLockManager()
+	d.lm.CreateLocks(utils.Keys(accounts))
+
+	// Create accounts in the database
+	return d.db.Update(func(tx *bbolt.Tx) error {
+		b := tx.Bucket([]byte("balances"))
+		for id, balance := range accounts {
+			b.Put(utils.Int64ToBytes(id), utils.Int64ToBytes(balance))
+		}
+		return nil
+	})
+}
+
+// RemoveAccounts removes the accounts in the database and returns the balances of the removed accounts
+func (d *Database) RemoveAllAccounts() (map[int64]int64, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	// Get the balances of all accounts
+	balances := make(map[int64]int64)
+	d.db.View(func(tx *bbolt.Tx) error {
+		b := tx.Bucket([]byte("balances"))
+		b.ForEach(func(k, v []byte) error {
+			balances[utils.BytesToInt64(k)] = utils.BytesToInt64(v)
+			return nil
+		})
+		return nil
+	})
+
+	// Remove all accounts from the database
+	d.db.Update(func(tx *bbolt.Tx) error {
+		b := tx.Bucket([]byte("balances"))
+		b.ForEach(func(k, v []byte) error {
+			b.Delete(k)
+			return nil
+		})
+		return nil
+	})
+
+	// Delete locks for all accounts
+	d.lm.DeleteLocks(utils.Keys(balances))
+
+	// Return the balances of the removed accounts
+	return balances, nil
 }
 
 // Close closes the database
@@ -57,15 +104,15 @@ func (d *Database) Close() error {
 // Methods to expose to server
 
 func (d *Database) AcquireLocks(req *bankpb.TransactionRequest) bool {
-	return d.lm.acquireLocks(req)
+	return d.lm.AcquireLocks(req)
 }
 
 func (d *Database) ReleaseLocks(req *bankpb.TransactionRequest) {
-	d.lm.releaseLocks(req)
+	d.lm.ReleaseLocks(req)
 }
 
 func (d *Database) ReleaseAllLocks() {
-	d.lm.releaseAllLocks()
+	d.lm.ReleaseAllLocks()
 }
 
 // Builder methods
@@ -76,13 +123,13 @@ func (d *Database) Reset(initBalance int64) error {
 }
 
 // CreateDatabase creates a new database.
-func CreateDatabase(dbPath string, accountIDs []int64, initBalance int64) (*Database, error) {
+func CreateDatabase(dbPath string) (*Database, error) {
 	db := &Database{
 		mu: sync.Mutex{},
 		db: nil,
 		lm: nil,
 	}
-	err := db.Init(dbPath, accountIDs, initBalance)
+	err := db.Init(dbPath)
 	if err != nil {
 		return nil, err
 	}

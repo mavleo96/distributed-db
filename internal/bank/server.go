@@ -15,10 +15,12 @@ import (
 // BankServer is the server for the bank node
 type BankServer struct {
 	*models.Node
-	shardMap map[string][]int64
-	bankDB   *database.Database
-	config   *BankConfig
-	peers    models.NodeMap
+	mu                sync.Mutex
+	reshardInProgress bool
+	shardMap          map[int64]string // accountID -> clusterID
+	DB                *database.Database
+	config            *BankConfig
+	peers             models.NodeMap
 
 	// Logger
 	logger *logger.Logger
@@ -50,12 +52,13 @@ func (s *BankServer) Start(ctx context.Context) {
 
 // Reset resets the bank server
 func (s *BankServer) Reset(initBalance int64) {
+	s.config.SetAlive(true)
 	s.PaxosServer.Reset(initBalance)
 	s.TwoPCServer.Reset()
 }
 
 // NewBankServer creates a new bank server
-func NewBankServer(selfNode *models.Node, clusterMap models.ClusterNodeMap, shardMap map[string][]int64, bankDB *database.Database) *BankServer {
+func NewBankServer(selfNode *models.Node, clusterMap models.ClusterNodeMap, bankDB *database.Database) *BankServer {
 	peerNodes := make(models.NodeMap)
 	for id, node := range clusterMap[selfNode.ClusterID] {
 		if id != selfNode.ID {
@@ -76,14 +79,16 @@ func NewBankServer(selfNode *models.Node, clusterMap models.ClusterNodeMap, shar
 	twoPCServer := twopc.CreateTwoPCServer(selfNode, peerClusters, config, paxosServer)
 
 	return &BankServer{
-		Node:        selfNode,
-		config:      config,
-		peers:       peerNodes,
-		logger:      loggerInstance,
-		shardMap:    shardMap,
-		bankDB:      bankDB,
-		PaxosServer: paxosServer,
-		TwoPCServer: twoPCServer,
-		wg:          sync.WaitGroup{},
+		Node:              selfNode,
+		mu:                sync.Mutex{},
+		reshardInProgress: false,
+		shardMap:          make(map[int64]string),
+		DB:                bankDB,
+		config:            config,
+		peers:             peerNodes,
+		logger:            loggerInstance,
+		PaxosServer:       paxosServer,
+		TwoPCServer:       twoPCServer,
+		wg:                sync.WaitGroup{},
 	}
 }

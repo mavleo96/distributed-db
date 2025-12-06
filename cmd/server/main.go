@@ -42,10 +42,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	shardMap, err := appconfig.GetShardMap(cfg.Accounts)
-	if err != nil {
-		log.Fatal(err)
-	}
 
 	// Find self node configuration
 	selfNode, ok := masterNodeMap[*id]
@@ -58,7 +54,7 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	serverData, err := CreateServer(ctx, selfNode, clusterMap, shardMap, cfg.DBDir, cfg.InitBalance)
+	serverData, err := CreateServer(ctx, selfNode, clusterMap, cfg.DBDir)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -138,18 +134,18 @@ type ServerData struct {
 }
 
 // CreateServer creates a server with the given data
-func CreateServer(ctx context.Context, selfNode *models.Node, clusterMap models.ClusterNodeMap, shardMap map[string][]int64, dbDir string, initBalance int64) (*ServerData, error) {
+func CreateServer(ctx context.Context, selfNode *models.Node, clusterMap models.ClusterNodeMap, dbDir string) (*ServerData, error) {
 
 	dbPath := filepath.Join(dbDir, selfNode.ID+".db")
 	log.Infof("Initializing database at %s", dbPath)
-	db, err := database.CreateDatabase(dbPath, shardMap[selfNode.ClusterID], initBalance)
+	db, err := database.CreateDatabase(dbPath)
 	if err != nil {
 		return nil, err
 	}
 
 	grpcServer := grpc.NewServer()
 
-	node := bank.NewBankServer(selfNode, clusterMap, shardMap, db)
+	node := bank.NewBankServer(selfNode, clusterMap, db)
 	log.Infof("[Main] Created bank server with address: %s", selfNode.Address)
 	bankpb.RegisterBankNodeServer(grpcServer, node)
 	paxospb.RegisterPaxosNodeServer(grpcServer, node.PaxosServer)

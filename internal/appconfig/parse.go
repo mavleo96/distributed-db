@@ -61,16 +61,6 @@ func GetClusterMap(nodeConfig map[string]*NodeConfigEntry) (models.ClusterNodeMa
 	return clusterMap, nil
 }
 
-// GetShardMap creates a map of shards from a map of account configurations
-func GetShardMap(accountConfig map[string]*AccountRangeConfigEntry) (map[string][]int64, error) {
-	shardMap := make(map[string][]int64)
-
-	for clusterID, accountConfig := range accountConfig {
-		shardMap[clusterID] = utils.Range(accountConfig.Start, accountConfig.End+1)
-	}
-	return shardMap, nil
-}
-
 // ClusterMapToMasterNodeMap converts a cluster map to a master node map
 func ClusterMapToMasterNodeMap(clusterMap models.ClusterNodeMap) (models.NodeMap, error) {
 	var maps []map[string]*models.Node

@@ -15,13 +15,29 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/appconfig"
 	"github.com/mavleo96/2pc-mavleo96/internal/clientapp"
+	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 )
 
 func main() {
 	// log.SetLevel(log.FatalLevel)
 	filePath := flag.String("file", "./testdata/test1.csv", "Path to CSV file")
-	workers := flag.Int64("workers", 10, "Number of workers to use")
+	argWorkers := flag.Int64("workers", 10, "Number of workers to use")
+	argInitBalance := flag.Int64("init_balance", 10, "Initial balance for each account")
+	argNumAccounts := flag.Int("num_accounts", 9000, "Number of accounts to create")
 	flag.Parse()
+
+	var workers int64
+	var initBalance int64
+	var numAccounts int
+	if argWorkers != nil {
+		workers = *argWorkers
+	}
+	if argInitBalance != nil {
+		initBalance = *argInitBalance
+	}
+	if argNumAccounts != nil {
+		numAccounts = *argNumAccounts
+	}
 
 	// Parse Config
 	cfg, err := appconfig.ParseSystemConfig("./configs/config.yaml")
@@ -39,10 +55,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	shardMap, err := appconfig.GetShardMap(cfg.Accounts)
-	if err != nil {
-		log.Fatal(err)
-	}
 
 	// Parse Transactions
 	// The entire csv file is loaded into memory and transactions are queued by
@@ -56,6 +68,17 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// Initialize shard map and balances map
+	clusterIDs := utils.Keys(clusterMap)
+	slices.Sort(clusterIDs)
+	shardMap := make(map[int64]string)
+	balances := make(map[int64]int64)
+	accountsPerCluster := numAccounts / len(clusterIDs)
+	for i, accountID := range utils.Range(1, int64(numAccounts)+1) {
+		shardMap[accountID] = clusterIDs[i/accountsPerCluster]
+		balances[accountID] = initBalance
+	}
+
 	// Create main context and channel for test sets
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -66,7 +89,7 @@ func main() {
 	performanceMetrics := clientapp.CreatePerformanceMetrics()
 	wg := sync.WaitGroup{}
 	wg.Go(func() {
-		clientapp.Coordinator(ctx, *workers, clusterMap, shardMap, testSetCh, resetCh, performanceMetrics)
+		clientapp.Coordinator(ctx, workers, clusterMap, shardMap, testSetCh, resetCh, performanceMetrics)
 	})
 
 	// Main interaction loop
@@ -105,6 +128,10 @@ interactionLoop:
 
 		// Execute command
 		switch cmd {
+		case "init accounts", "init":
+			log.Info("Init accounts command received")
+			clientapp.SendInitAccountsCommand(masterNodeMap, shardMap, balances)
+			continue interactionLoop
 		case "next":
 			log.Info("Next command received")
 			testSetIndex++
@@ -117,13 +144,8 @@ interactionLoop:
 		case "print log", "log":
 			clientapp.SendPrintLogCommand(masterNodeMap, testSetIndex+1)
 		case "print balance", "balance":
-			for cid, accounts := range shardMap {
-				if slices.Contains(accounts, arg) {
-					clientapp.SendPrintBalanceCommand(clusterMap[cid], testSetIndex+1, arg)
-					continue interactionLoop
-				}
-			}
-			log.Warnf("Account %d not found in any cluster", arg)
+			clusterID := shardMap[arg]
+			clientapp.SendPrintBalanceCommand(clusterMap[clusterID], testSetIndex+1, arg)
 		case "print db", "db":
 			clientapp.SendPrintDBCommand(masterNodeMap, testSetIndex+1)
 		case "print status", "status":
@@ -136,9 +158,8 @@ interactionLoop:
 		case "print reshard", "reshard":
 			log.Infof("Print reshard command received for test set %d", testSetIndex+1)
 		case "reset":
-			log.Info("Reset command received")
 			performanceMetrics.Reset()
-			clientapp.SendResetCommand(masterNodeMap, cfg.InitBalance)
+			clientapp.SendResetCommand(masterNodeMap, initBalance)
 		case "exit":
 			break interactionLoop
 		default:

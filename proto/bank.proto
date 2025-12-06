@@ -13,24 +13,37 @@ service BankNode {
 
     rpc ForwardRequest (TransactionRequest) returns (google.protobuf.Empty);
 
+    rpc InitAccountsRequest (AccountMapping) returns (google.protobuf.BoolValue);
+    rpc ReshardRequestGet (google.protobuf.Empty) returns (AccountBalances);
+    rpc ReshardRequestPut (AccountMapping) returns (google.protobuf.BoolValue);
+
     rpc ReconfigureNode (google.protobuf.BoolValue) returns (google.protobuf.Empty);
-    rpc ResetNode (ResetRequest) returns (google.protobuf.Empty);
+    rpc ResetNode (ResetRequestMessage) returns (google.protobuf.Empty);
     rpc LeaderFail (google.protobuf.Empty) returns (google.protobuf.Empty);
     rpc Fail (google.protobuf.Empty) returns (google.protobuf.Empty);
     rpc Recover (google.protobuf.Empty) returns (google.protobuf.Empty);
 
-    rpc PrintLog (PrintRequest) returns (google.protobuf.Empty);
-    rpc PrintBalance (PrintRequest) returns (google.protobuf.Int64Value);
-    rpc PrintDB (PrintRequest) returns (google.protobuf.Empty);
-    rpc PrintStatus (PrintRequest) returns (google.protobuf.Empty);
-    rpc PrintView (PrintRequest) returns (google.protobuf.Empty);
+    rpc PrintLog (PrintRequestMessage) returns (google.protobuf.Empty);
+    rpc PrintBalance (PrintRequestMessage) returns (google.protobuf.Int64Value);
+    rpc PrintDB (PrintRequestMessage) returns (google.protobuf.Empty);
+    rpc PrintStatus (PrintRequestMessage) returns (google.protobuf.Empty);
+    rpc PrintView (PrintRequestMessage) returns (google.protobuf.Empty);
 }
 
-message ResetRequest {
+message AccountMapping {
+    map<int64, int64> balances = 1;
+    map<int64, string> mapping = 2;
+}
+
+message AccountBalances {
+    map<int64, int64> balances = 1;
+}
+
+message ResetRequestMessage {
     int64 initBalance = 1;
 }
 
-message PrintRequest {
+message PrintRequestMessage {
     int64 testSet = 1;
     int64 parameter = 2;
 }

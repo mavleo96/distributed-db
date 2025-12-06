@@ -12,6 +12,23 @@ import (
 	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
+// SendInitAccountsCommand sends an init accounts command to all nodes
+func SendInitAccountsCommand(nodeMap map[string]*models.Node, shardMap map[int64]string, balances map[int64]int64) error {
+	for _, node := range nodeMap {
+		resp, err := node.BankClient.InitAccountsRequest(context.Background(), &bankpb.AccountMapping{Mapping: shardMap, Balances: balances})
+		if err != nil {
+			log.Warnf("Error sending init accounts command to node %s: %v", node.ID, err)
+			return err
+		}
+		if !resp.Value {
+			log.Warnf("Error initializing accounts on node %s: %v", node.ID, err)
+			return err
+		}
+	}
+	log.Info("Accounts initialized successfully")
+	return nil
+}
+
 // ReconfigureNodes reconfigures the nodes to the given alive nodes
 func ReconfigureNodes(nodeMap models.NodeMap, aliveNodes []string) {
 	log.Infof("Reconfiguring nodes to %v", aliveNodes)
@@ -57,11 +74,50 @@ func RecoverNode(node *models.Node) {
 func SendResetCommand(nodeMap models.NodeMap, initBalance int64) {
 	log.Info("Node reset command received")
 	for _, node := range nodeMap {
-		_, err := node.BankClient.ResetNode(context.Background(), &bankpb.ResetRequest{InitBalance: initBalance})
+		_, err := node.BankClient.ResetNode(context.Background(), &bankpb.ResetRequestMessage{InitBalance: initBalance})
 		if err != nil {
 			log.Warnf("Error sending reset command to node %s: %v", node.ID, err)
 		}
 	}
+}
+
+// SendReshardRequestGetCommand sends a reshard request get command to all nodes
+func SendReshardRequestGetCommand(nodeMap models.NodeMap) (map[int64]int64, error) {
+	log.Info("Reshard request get command received")
+
+	masterBalances := make(map[int64]int64)
+	for _, node := range nodeMap {
+		resp, err := node.BankClient.ReshardRequestGet(context.Background(), &emptypb.Empty{})
+		if err != nil {
+			log.Warnf("Error sending reshard request get command to node %s: %v", node.ID, err)
+			return nil, err
+		}
+		masterBalances, err = utils.MergeMaps(masterBalances, resp.Balances)
+		if err != nil {
+			log.Warnf("Error merging balances from node %s: %v", node.ID, err)
+			return nil, err
+		}
+	}
+	log.Info("Reshard request get command sent successfully")
+	return masterBalances, nil
+}
+
+// SendReshardRequestPutCommand sends a reshard request put command to all nodes
+func SendReshardRequestPutCommand(nodeMap models.NodeMap, shardMap map[int64]string, balances map[int64]int64) error {
+	log.Info("Reshard request put command received")
+	for _, node := range nodeMap {
+		resp, err := node.BankClient.ReshardRequestPut(context.Background(), &bankpb.AccountMapping{Mapping: shardMap, Balances: balances})
+		if err != nil {
+			log.Warnf("Error sending reshard request put command to node %s: %v", node.ID, err)
+			return err
+		}
+		if !resp.Value {
+			log.Warnf("Error putting balances on node %s: %v", node.ID, err)
+			return err
+		}
+	}
+	log.Info("Reshard request put command sent successfully")
+	return nil
 }
 
 // // nodeStringSlice returns a slice of strings representing the IDs of the nodes

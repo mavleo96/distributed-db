@@ -69,6 +69,26 @@ func (d *Database) GetBalance(accountID int64) (int64, error) {
 	return balance, err
 }
 
+// BatchGetBalances gets the balances of the given accounts.
+func (d *Database) BatchGetBalances(accountIDs []int64) (map[int64]int64, error) {
+	balances := make(map[int64]int64)
+	err := d.db.View(func(tx *bbolt.Tx) error {
+		b := tx.Bucket([]byte("balances"))
+		if b == nil {
+			return errors.New("balances bucket not found")
+		}
+		for _, accountID := range accountIDs {
+			balanceBytes := b.Get(utils.Int64ToBytes(accountID))
+			if balanceBytes == nil {
+				return errors.New("account not found")
+			}
+			balances[accountID] = utils.BytesToInt64(balanceBytes)
+		}
+		return nil
+	})
+	return balances, err
+}
+
 // SetBalance sets the balance of the given account.
 func (d *Database) SetBalance(accountID int64, balance int64) error {
 	return d.db.Update(func(tx *bbolt.Tx) error {
@@ -97,6 +117,20 @@ func (d *Database) GetDBState() (map[int64]int64, error) {
 		})
 	})
 	return dbState, err
+}
+
+// BatchSetBalances sets the balances of the given accounts.
+func (d *Database) BatchSetBalances(balances map[int64]int64) error {
+	return d.db.Update(func(tx *bbolt.Tx) error {
+		b := tx.Bucket([]byte("balances"))
+		if b == nil {
+			return errors.New("balances bucket not found")
+		}
+		for accountID, balance := range balances {
+			return b.Put(utils.Int64ToBytes(accountID), utils.Int64ToBytes(balance))
+		}
+		return nil
+	})
 }
 
 // resetDB resets the database by setting the initial balance for all accounts to the given value.

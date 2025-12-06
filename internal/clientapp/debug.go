@@ -34,7 +34,7 @@ func SendPrintBalanceCommand(nodeMap map[string]*models.Node, testSet int64, acc
 	slices.Sort(keys)
 	for _, nodeID := range keys {
 		node := nodeMap[nodeID]
-		resp, err := node.BankClient.PrintBalance(context.Background(), &bankpb.PrintRequest{TestSet: testSet, Parameter: accountID})
+		resp, err := node.BankClient.PrintBalance(context.Background(), &bankpb.PrintRequestMessage{TestSet: testSet, Parameter: accountID})
 		if err != nil {
 			log.Warnf("Error sending print balance command to node %s: %v", node.ID, err)
 		}
@@ -49,7 +49,7 @@ func SendPrintDBCommand(nodeMap map[string]*models.Node, testSet int64) error {
 	log.Info("Print db command received")
 	for _, node := range nodeMap {
 		go func(n *models.Node) {
-			_, err := n.BankClient.PrintDB(context.Background(), &bankpb.PrintRequest{TestSet: testSet})
+			_, err := n.BankClient.PrintDB(context.Background(), &bankpb.PrintRequestMessage{TestSet: testSet})
 			if err != nil {
 				log.Warnf("Error sending print db command to node %s: %v", n.ID, err)
 			}
@@ -67,7 +67,7 @@ func SendPrintStatusCommand(nodeMap map[string]*models.Node, testSet int64, sequ
 	}
 	for _, node := range nodeMap {
 		go func(n *models.Node) {
-			_, err := n.BankClient.PrintStatus(context.Background(), &bankpb.PrintRequest{TestSet: testSet, Parameter: sequenceNum})
+			_, err := n.BankClient.PrintStatus(context.Background(), &bankpb.PrintRequestMessage{TestSet: testSet, Parameter: sequenceNum})
 			if err != nil {
 				log.Warnf("Error sending print status command to node %s: %v", n.ID, err)
 			}
@@ -81,7 +81,7 @@ func SendPrintViewCommand(nodeMap map[string]*models.Node, testSet int64) error 
 	log.Info("Print view command received")
 	for _, node := range nodeMap {
 		go func(n *models.Node) {
-			_, err := n.BankClient.PrintView(context.Background(), &bankpb.PrintRequest{TestSet: testSet})
+			_, err := n.BankClient.PrintView(context.Background(), &bankpb.PrintRequestMessage{TestSet: testSet})
 			if err != nil {
 				log.Warnf("Error sending print view command to node %s: %v", n.ID, err)
 			}
