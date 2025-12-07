@@ -33,7 +33,7 @@ func (s *BankServer) PrintBalance(ctx context.Context, req *bankpb.PrintRequestM
 }
 
 // PrintDB prints the database of the server
-func (s *BankServer) PrintDB(ctx context.Context, req *bankpb.PrintRequestMessage) (*emptypb.Empty, error) {
+func (s *BankServer) PrintDB(ctx context.Context, req *bankpb.PrintRequestMessage) (*bankpb.AccountBalances, error) {
 	log.Infof("Print database command received")
 
 	fmt.Printf("DATABASE IN TEST SET %d:\n", req.TestSet)

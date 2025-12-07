@@ -166,19 +166,22 @@ func (s *PaxosServer) PrintBalance(ctx context.Context, req *wrapperspb.Int64Val
 }
 
 // PrintDB prints the database
-func (s *PaxosServer) PrintDB(ctx context.Context, req *emptypb.Empty) (*emptypb.Empty, error) {
+func (s *PaxosServer) PrintDB(ctx context.Context, req *emptypb.Empty) (*bankpb.AccountBalances, error) {
 	dbState, err := s.executor.GetDBState()
 	if err != nil {
 		return nil, err
 	}
 
-	// Find modified accounts from logger
+	// Find modified accounts from state log
 	modifiedAccounts := []int64{}
-	for _, request := range s.logger.GetReceivedTransactionRequests() {
-		t := request.Transaction
-		if t.Type == bankpb.Type_TYPE_SEND {
-			modifiedAccounts = append(modifiedAccounts, t.Sender)
-			modifiedAccounts = append(modifiedAccounts, t.Receiver)
+	for i := s.stateLog.GetLastCheckpointedSequenceNum() + 1; i <= s.stateLog.MaxSequenceNum(); i++ {
+		if !s.stateLog.Exists(i) {
+			continue
+		}
+		request := s.stateLog.GetRequest(i)
+		if request.Transaction.Type == bankpb.Type_TYPE_SEND {
+			modifiedAccounts = append(modifiedAccounts, request.Transaction.Sender)
+			modifiedAccounts = append(modifiedAccounts, request.Transaction.Receiver)
 		}
 	}
 
@@ -193,7 +196,7 @@ func (s *PaxosServer) PrintDB(ctx context.Context, req *emptypb.Empty) (*emptypb
 		}
 	}
 	fmt.Println("")
-	return &emptypb.Empty{}, nil
+	return &bankpb.AccountBalances{Balances: dbState}, nil
 }
 
 // PrintStatus prints the status of the server

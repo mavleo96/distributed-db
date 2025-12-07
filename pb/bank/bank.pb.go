@@ -508,7 +508,7 @@ const file_bank_proto_rawDesc = "" +
 	"\tTYPE_NULL\x10\x00\x12\r\n" +
 	"\tTYPE_NOOP\x10\x01\x12\r\n" +
 	"\tTYPE_READ\x10\x02\x12\r\n" +
-	"\tTYPE_SEND\x10\x032\xd1\a\n" +
+	"\tTYPE_SEND\x10\x032\xce\a\n" +
 	"\bBankNode\x12B\n" +
 	"\x0fTransferRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12@\n" +
 	"\x0eForwardRequest\x12\x16.pb.TransactionRequest\x1a\x16.google.protobuf.Empty\x12E\n" +
@@ -522,8 +522,8 @@ const file_bank_proto_rawDesc = "" +
 	"\x04Fail\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x129\n" +
 	"\aRecover\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x12;\n" +
 	"\bPrintLog\x12\x17.pb.PrintRequestMessage\x1a\x16.google.protobuf.Empty\x12D\n" +
-	"\fPrintBalance\x12\x17.pb.PrintRequestMessage\x1a\x1b.google.protobuf.Int64Value\x12:\n" +
-	"\aPrintDB\x12\x17.pb.PrintRequestMessage\x1a\x16.google.protobuf.Empty\x12>\n" +
+	"\fPrintBalance\x12\x17.pb.PrintRequestMessage\x1a\x1b.google.protobuf.Int64Value\x127\n" +
+	"\aPrintDB\x12\x17.pb.PrintRequestMessage\x1a\x13.pb.AccountBalances\x12>\n" +
 	"\vPrintStatus\x12\x17.pb.PrintRequestMessage\x1a\x16.google.protobuf.Empty\x12<\n" +
 	"\tPrintView\x12\x17.pb.PrintRequestMessage\x1a\x16.google.protobuf.EmptyB1Z/github.com/mavleo96/2pc-mavleo96/pb/bank;bankpbb\x06proto3"
 
@@ -592,7 +592,7 @@ var file_bank_proto_depIdxs = []int32{
 	12, // 30: pb.BankNode.Recover:output_type -> google.protobuf.Empty
 	12, // 31: pb.BankNode.PrintLog:output_type -> google.protobuf.Empty
 	14, // 32: pb.BankNode.PrintBalance:output_type -> google.protobuf.Int64Value
-	12, // 33: pb.BankNode.PrintDB:output_type -> google.protobuf.Empty
+	2,  // 33: pb.BankNode.PrintDB:output_type -> pb.AccountBalances
 	12, // 34: pb.BankNode.PrintStatus:output_type -> google.protobuf.Empty
 	12, // 35: pb.BankNode.PrintView:output_type -> google.protobuf.Empty
 	21, // [21:36] is the sub-list for method output_type

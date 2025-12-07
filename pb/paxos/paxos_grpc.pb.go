@@ -8,6 +8,7 @@ package paxospb
 
 import (
 	context "context"
+	bank "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -48,7 +49,7 @@ type PaxosNodeClient interface {
 	GetCheckpoint(ctx context.Context, in *GetCheckpointMessage, opts ...grpc.CallOption) (*Checkpoint, error)
 	PrintLog(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	PrintBalance(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*wrapperspb.Int64Value, error)
-	PrintDB(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrintDB(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*bank.AccountBalances, error)
 	PrintStatus(ctx context.Context, in *wrapperspb.Int64Value, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	PrintView(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
@@ -165,8 +166,8 @@ func (c *paxosNodeClient) PrintBalance(ctx context.Context, in *wrapperspb.Int64
 	return out, nil
 }
 
-func (c *paxosNodeClient) PrintDB(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error) {
-	out := new(emptypb.Empty)
+func (c *paxosNodeClient) PrintDB(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*bank.AccountBalances, error) {
+	out := new(bank.AccountBalances)
 	err := c.cc.Invoke(ctx, PaxosNode_PrintDB_FullMethodName, in, out, opts...)
 	if err != nil {
 		return nil, err
@@ -205,7 +206,7 @@ type PaxosNodeServer interface {
 	GetCheckpoint(context.Context, *GetCheckpointMessage) (*Checkpoint, error)
 	PrintLog(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	PrintBalance(context.Context, *wrapperspb.Int64Value) (*wrapperspb.Int64Value, error)
-	PrintDB(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
+	PrintDB(context.Context, *emptypb.Empty) (*bank.AccountBalances, error)
 	PrintStatus(context.Context, *wrapperspb.Int64Value) (*emptypb.Empty, error)
 	PrintView(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	mustEmbedUnimplementedPaxosNodeServer()
@@ -242,7 +243,7 @@ func (UnimplementedPaxosNodeServer) PrintLog(context.Context, *emptypb.Empty) (*
 func (UnimplementedPaxosNodeServer) PrintBalance(context.Context, *wrapperspb.Int64Value) (*wrapperspb.Int64Value, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintBalance not implemented")
 }
-func (UnimplementedPaxosNodeServer) PrintDB(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
+func (UnimplementedPaxosNodeServer) PrintDB(context.Context, *emptypb.Empty) (*bank.AccountBalances, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintDB not implemented")
 }
 func (UnimplementedPaxosNodeServer) PrintStatus(context.Context, *wrapperspb.Int64Value) (*emptypb.Empty, error) {

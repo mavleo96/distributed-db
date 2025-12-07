@@ -23,7 +23,7 @@ service PaxosNode {
 
     rpc PrintLog (google.protobuf.Empty) returns (google.protobuf.Empty);
     rpc PrintBalance (google.protobuf.Int64Value) returns (google.protobuf.Int64Value);
-    rpc PrintDB (google.protobuf.Empty) returns (google.protobuf.Empty);
+    rpc PrintDB (google.protobuf.Empty) returns (AccountBalances);
     rpc PrintStatus (google.protobuf.Int64Value) returns (google.protobuf.Empty);
     rpc PrintView (google.protobuf.Empty) returns (google.protobuf.Empty);
 }

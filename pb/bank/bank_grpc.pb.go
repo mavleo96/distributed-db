@@ -54,7 +54,7 @@ type BankNodeClient interface {
 	Recover(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	PrintLog(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	PrintBalance(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*wrapperspb.Int64Value, error)
-	PrintDB(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	PrintDB(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*AccountBalances, error)
 	PrintStatus(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	PrintView(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
@@ -175,8 +175,8 @@ func (c *bankNodeClient) PrintBalance(ctx context.Context, in *PrintRequestMessa
 	return out, nil
 }
 
-func (c *bankNodeClient) PrintDB(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*emptypb.Empty, error) {
-	out := new(emptypb.Empty)
+func (c *bankNodeClient) PrintDB(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*AccountBalances, error) {
+	out := new(AccountBalances)
 	err := c.cc.Invoke(ctx, BankNode_PrintDB_FullMethodName, in, out, opts...)
 	if err != nil {
 		return nil, err
@@ -218,7 +218,7 @@ type BankNodeServer interface {
 	Recover(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
 	PrintLog(context.Context, *PrintRequestMessage) (*emptypb.Empty, error)
 	PrintBalance(context.Context, *PrintRequestMessage) (*wrapperspb.Int64Value, error)
-	PrintDB(context.Context, *PrintRequestMessage) (*emptypb.Empty, error)
+	PrintDB(context.Context, *PrintRequestMessage) (*AccountBalances, error)
 	PrintStatus(context.Context, *PrintRequestMessage) (*emptypb.Empty, error)
 	PrintView(context.Context, *PrintRequestMessage) (*emptypb.Empty, error)
 	mustEmbedUnimplementedBankNodeServer()
@@ -264,7 +264,7 @@ func (UnimplementedBankNodeServer) PrintLog(context.Context, *PrintRequestMessag
 func (UnimplementedBankNodeServer) PrintBalance(context.Context, *PrintRequestMessage) (*wrapperspb.Int64Value, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintBalance not implemented")
 }
-func (UnimplementedBankNodeServer) PrintDB(context.Context, *PrintRequestMessage) (*emptypb.Empty, error) {
+func (UnimplementedBankNodeServer) PrintDB(context.Context, *PrintRequestMessage) (*AccountBalances, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintDB not implemented")
 }
 func (UnimplementedBankNodeServer) PrintStatus(context.Context, *PrintRequestMessage) (*emptypb.Empty, error) {

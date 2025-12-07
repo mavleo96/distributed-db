@@ -790,7 +790,7 @@ const file_paxos_proto_rawDesc = "" +
 	"PHASE_NULL\x10\x00\x12\x11\n" +
 	"\rPHASE_PREPARE\x10\x01\x12\x10\n" +
 	"\fPHASE_COMMIT\x10\x02\x12\x0f\n" +
-	"\vPHASE_ABORT\x10\x032\xf5\x05\n" +
+	"\vPHASE_ABORT\x10\x032\xf2\x05\n" +
 	"\tPaxosNode\x124\n" +
 	"\x0ePrepareRequest\x12\x12.pb.PrepareMessage\x1a\x0e.pb.AckMessage\x127\n" +
 	"\rAcceptRequest\x12\x11.pb.AcceptMessage\x1a\x13.pb.AcceptedMessage\x12:\n" +
@@ -800,8 +800,8 @@ const file_paxos_proto_rawDesc = "" +
 	"\x0eCatchupRequest\x12\x19.pb.CatchupRequestMessage\x1a\x12.pb.CatchupMessage\x129\n" +
 	"\rGetCheckpoint\x12\x18.pb.GetCheckpointMessage\x1a\x0e.pb.Checkpoint\x12:\n" +
 	"\bPrintLog\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x12H\n" +
-	"\fPrintBalance\x12\x1b.google.protobuf.Int64Value\x1a\x1b.google.protobuf.Int64Value\x129\n" +
-	"\aPrintDB\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x12B\n" +
+	"\fPrintBalance\x12\x1b.google.protobuf.Int64Value\x1a\x1b.google.protobuf.Int64Value\x126\n" +
+	"\aPrintDB\x12\x16.google.protobuf.Empty\x1a\x13.pb.AccountBalances\x12B\n" +
 	"\vPrintStatus\x12\x1b.google.protobuf.Int64Value\x1a\x16.google.protobuf.Empty\x12;\n" +
 	"\tPrintView\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.EmptyB3Z1github.com/mavleo96/2pc-mavleo96/pb/paxos;paxospbb\x06proto3"
 
@@ -837,6 +837,7 @@ var file_paxos_proto_goTypes = []any{
 	(*bank.TransactionRequest)(nil), // 14: pb.TransactionRequest
 	(*emptypb.Empty)(nil),           // 15: google.protobuf.Empty
 	(*wrapperspb.Int64Value)(nil),   // 16: google.protobuf.Int64Value
+	(*bank.AccountBalances)(nil),    // 17: pb.AccountBalances
 }
 var file_paxos_proto_depIdxs = []int32{
 	13, // 0: pb.PrepareMessage.b:type_name -> pb.BallotNumber
@@ -878,7 +879,7 @@ var file_paxos_proto_depIdxs = []int32{
 	8,  // 36: pb.PaxosNode.GetCheckpoint:output_type -> pb.Checkpoint
 	15, // 37: pb.PaxosNode.PrintLog:output_type -> google.protobuf.Empty
 	16, // 38: pb.PaxosNode.PrintBalance:output_type -> google.protobuf.Int64Value
-	15, // 39: pb.PaxosNode.PrintDB:output_type -> google.protobuf.Empty
+	17, // 39: pb.PaxosNode.PrintDB:output_type -> pb.AccountBalances
 	15, // 40: pb.PaxosNode.PrintStatus:output_type -> google.protobuf.Empty
 	15, // 41: pb.PaxosNode.PrintView:output_type -> google.protobuf.Empty
 	30, // [30:42] is the sub-list for method output_type

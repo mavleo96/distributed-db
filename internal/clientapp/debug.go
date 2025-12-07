@@ -2,7 +2,6 @@ package clientapp
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
@@ -26,10 +25,10 @@ func SendPrintLogCommand(nodeMap map[string]*models.Node, testSet int64) error {
 	return nil
 }
 
-// SendPrintBalanceCommand sends a print balance command to all nodes
-func SendPrintBalanceCommand(nodeMap map[string]*models.Node, testSet int64, accountID int64) error {
+// SendPrintBalanceCommand sends a print balance command to all nodes and returns the balances
+func SendPrintBalanceCommand(nodeMap map[string]*models.Node, testSet int64, accountID int64) (map[string]int64, error) {
 	log.Info("Print balance command received")
-	outputString := fmt.Sprintf("%d:", accountID)
+	balances := make(map[string]int64)
 	keys := utils.Keys(nodeMap)
 	slices.Sort(keys)
 	for _, nodeID := range keys {
@@ -37,25 +36,26 @@ func SendPrintBalanceCommand(nodeMap map[string]*models.Node, testSet int64, acc
 		resp, err := node.BankClient.PrintBalance(context.Background(), &bankpb.PrintRequestMessage{TestSet: testSet, Parameter: accountID})
 		if err != nil {
 			log.Warnf("Error sending print balance command to node %s: %v", node.ID, err)
+			continue
 		}
-		outputString += fmt.Sprintf(" %s: %d", node.ID, resp.Value)
+		balances[nodeID] = resp.Value
 	}
-	fmt.Println(outputString)
-	return nil
+	return balances, nil
 }
 
 // SendPrintDBCommand sends a print db command to all nodes
-func SendPrintDBCommand(nodeMap map[string]*models.Node, testSet int64) error {
+func SendPrintDBCommand(nodeMap map[string]*models.Node, testSet int64) (map[string]map[int64]int64, error) {
 	log.Info("Print db command received")
+	dbState := make(map[string]map[int64]int64)
 	for _, node := range nodeMap {
-		go func(n *models.Node) {
-			_, err := n.BankClient.PrintDB(context.Background(), &bankpb.PrintRequestMessage{TestSet: testSet})
-			if err != nil {
-				log.Warnf("Error sending print db command to node %s: %v", n.ID, err)
-			}
-		}(node)
+		resp, err := node.BankClient.PrintDB(context.Background(), &bankpb.PrintRequestMessage{TestSet: testSet})
+		if err != nil {
+			log.Warnf("Error sending print db command to node %s: %v", node.ID, err)
+			continue
+		}
+		dbState[node.ID] = resp.Balances
 	}
-	return nil
+	return dbState, nil
 }
 
 // SendPrintStatusCommand sends a print status command to all nodes

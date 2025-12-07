@@ -15,6 +15,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/appconfig"
 	"github.com/mavleo96/2pc-mavleo96/internal/clientapp"
+	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/reshard"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
@@ -147,9 +148,30 @@ interactionLoop:
 			clientapp.SendPrintLogCommand(masterNodeMap, testSetIndex+1)
 		case "print balance", "balance":
 			clusterID := shardMap[arg]
-			clientapp.SendPrintBalanceCommand(clusterMap[clusterID], testSetIndex+1, arg)
+			nodeMap := clusterMap[clusterID]
+			balances, err := clientapp.SendPrintBalanceCommand(nodeMap, testSetIndex+1, arg)
+			if err != nil {
+				log.Warnf("Error sending print balance command: %v", err)
+				continue interactionLoop
+			}
+			dbState := make(map[string]map[int64]int64)
+			for nodeID, balance := range balances {
+				dbState[nodeID] = map[int64]int64{arg: balance}
+			}
+			printAccountBalancesForCluster(clusterID, utils.Keys(nodeMap), []int64{arg}, dbState)
 		case "print db", "db":
-			clientapp.SendPrintDBCommand(masterNodeMap, testSetIndex+1)
+			if testSetIndex == -1 {
+				log.Warn("Test set not executed yet")
+				continue interactionLoop
+			}
+			flattenedTransactions := flattenTransactionsList(testSets[testSetIndex].TransactionsLists)
+			modifiedAccounts := getModifiedAccounts(flattenedTransactions)
+			dbState, err := clientapp.SendPrintDBCommand(masterNodeMap, testSetIndex+1)
+			if err != nil {
+				log.Warnf("Error sending print db command: %v", err)
+				continue interactionLoop
+			}
+			prettyPrintDBState(dbState, modifiedAccounts, clusterMap, shardMap)
 		case "print status", "status":
 			clientapp.SendPrintStatusCommand(masterNodeMap, testSetIndex+1, 0)
 		case "print view", "view":
@@ -159,6 +181,10 @@ interactionLoop:
 			clientapp.PrintPerformanceMetrics(performanceMetrics)
 		case "print reshard", "reshard":
 			log.Infof("Print reshard command received for test set %d", testSetIndex+1)
+			if testSetIndex == -1 {
+				log.Warn("Test set not executed yet")
+				continue interactionLoop
+			}
 			flattenedTransactions := flattenTransactionsList(testSets[testSetIndex].TransactionsLists)
 			newShardMap := reshard.Reshard(shardMap, flattenedTransactions)
 			changes := reshard.ComputeChangesInPartitionMapping(shardMap, newShardMap)
@@ -184,4 +210,72 @@ func flattenTransactionsList(transactions [][]*bankpb.Transaction) []*bankpb.Tra
 		flattenedTransactions = append(flattenedTransactions, transaction...)
 	}
 	return flattenedTransactions
+}
+
+func getModifiedAccounts(transactions []*bankpb.Transaction) []int64 {
+	modifiedAccounts := utils.NewSet[int64]()
+	for _, transaction := range transactions {
+		if transaction.Type == bankpb.Type_TYPE_SEND {
+			modifiedAccounts.Add(transaction.Sender)
+			modifiedAccounts.Add(transaction.Receiver)
+		}
+	}
+	modifiedAccountsSlice := modifiedAccounts.Elements()
+	slices.Sort(modifiedAccountsSlice)
+	return modifiedAccountsSlice
+}
+
+func printAccountBalancesForCluster(clusterID string, nodeIDs []string, accountIDs []int64, dbState map[string]map[int64]int64) {
+	if len(accountIDs) == 0 {
+		return
+	}
+
+	slices.Sort(nodeIDs)
+	slices.Sort(accountIDs)
+
+	// Print cluster ID
+	fmt.Printf("%s\n", clusterID)
+
+	// Print header row
+	fmt.Printf("%-12s", "account id")
+	for _, nodeID := range nodeIDs {
+		fmt.Printf(" %s", nodeID)
+	}
+	fmt.Println("")
+
+	// Print each account with balances from all nodes
+	for _, accountID := range accountIDs {
+		fmt.Printf("%-12d", accountID)
+		for _, nodeID := range nodeIDs {
+			var balance int64
+			if dbState[nodeID] != nil {
+				balance = dbState[nodeID][accountID]
+			}
+			fmt.Printf(" %-3d", balance)
+		}
+		fmt.Println("")
+	}
+	fmt.Println("")
+}
+
+func prettyPrintDBState(dbState map[string]map[int64]int64, modifiedAccounts []int64, clusterMap models.ClusterNodeMap, shardMap map[int64]string) {
+	// Sort cluster IDs for consistent output
+	clusterIDs := utils.Keys(clusterMap)
+	slices.Sort(clusterIDs)
+
+	for _, clusterID := range clusterIDs {
+		nodeMap := clusterMap[clusterID]
+		nodeIDs := utils.Keys(nodeMap)
+		slices.Sort(nodeIDs)
+
+		// Get accounts that belong to this cluster
+		var clusterAccounts []int64
+		for _, accountID := range modifiedAccounts {
+			if shardMap[accountID] == clusterID {
+				clusterAccounts = append(clusterAccounts, accountID)
+			}
+		}
+
+		printAccountBalancesForCluster(clusterID, nodeIDs, clusterAccounts, dbState)
+	}
 }

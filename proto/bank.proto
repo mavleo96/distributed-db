@@ -25,7 +25,7 @@ service BankNode {
 
     rpc PrintLog (PrintRequestMessage) returns (google.protobuf.Empty);
     rpc PrintBalance (PrintRequestMessage) returns (google.protobuf.Int64Value);
-    rpc PrintDB (PrintRequestMessage) returns (google.protobuf.Empty);
+    rpc PrintDB (PrintRequestMessage) returns (AccountBalances);
     rpc PrintStatus (PrintRequestMessage) returns (google.protobuf.Empty);
     rpc PrintView (PrintRequestMessage) returns (google.protobuf.Empty);
 }
