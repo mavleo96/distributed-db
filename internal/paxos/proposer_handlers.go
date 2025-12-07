@@ -12,7 +12,7 @@ import (
 )
 
 // HandleTransactionRequest handles the transaction request and returns the sequence number
-func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) error {
+func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest, phase paxospb.PhaseType) error {
 	// Get current ballot number
 	currentBallotNumber := p.phaseManager.GetBallotNumber()
 
@@ -24,7 +24,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	log.Infof("[Proposer] Locks: Acquired locks for request %s", utils.LoggingString(req))
 
 	// Assign a sequence number and create a record if it doesn't exist
-	sequenceNum := p.stateLog.AssignSequenceNumberAndCreateRecord(currentBallotNumber, req)
+	sequenceNum := p.stateLog.AssignSequenceNumberAndCreateRecord(currentBallotNumber, req, phase)
 	log.Infof("[Proposer] Assigned sequence number %d for request %s", sequenceNum, utils.LoggingString(req))
 
 	if p.stateLog.GetPendingCount() > 0 {
@@ -51,7 +51,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	if !p.stateLog.IsCommitted(sequenceNum) {
 		acceptedCh := make(chan error, 1)
 		go func() {
-			accepted, err := p.RunAcceptPhase(sequenceNum, currentBallotNumber, p.stateLog.GetRequest(sequenceNum))
+			accepted, err := p.RunAcceptPhase(sequenceNum, currentBallotNumber, p.stateLog.GetRequest(sequenceNum), phase)
 			if err != nil {
 				acceptedCh <- err
 			}
@@ -74,7 +74,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 	}
 
 	// Run commit phase and set committed flag
-	err := p.RunCommitPhase(sequenceNum, currentBallotNumber, p.stateLog.GetRequest(sequenceNum))
+	err := p.RunCommitPhase(sequenceNum, currentBallotNumber, p.stateLog.GetRequest(sequenceNum), phase)
 
 	// Send checkpoint message if sequence number is a multiple of k and purge
 	if err == nil && sequenceNum%p.config.K == 0 {
@@ -90,12 +90,13 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest) erro
 }
 
 // RunAcceptPhase sends an accept request to all peers and returns the response from each peer
-func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *cpb.BallotNumber, req *bankpb.TransactionRequest) (bool, error) {
+func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *cpb.BallotNumber, req *bankpb.TransactionRequest, phase paxospb.PhaseType) (bool, error) {
 	// Set accepted flag and create accept message
 	p.stateLog.SetAccepted(sequenceNum)
 	acceptMessage := &paxospb.AcceptMessage{
 		B:           ballotNumber,
 		SequenceNum: sequenceNum,
+		Phase:       phase,
 		Message:     req,
 	}
 
@@ -110,21 +111,22 @@ func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *cpb.BallotNum
 			acceptedCount++
 		}
 		if acceptedCount >= p.config.F+1 {
-			log.Infof("[Proposer] Accept phase successful for request %s", utils.LoggingString(req))
+			log.Infof("[Proposer] Accept phase successful for request %s", utils.LoggingString(acceptMessage))
 			return true, nil
 		}
 	}
-	log.Warnf("[Proposer] Accept phase failed for request %s: insufficient quorum", utils.LoggingString(req))
+	log.Warnf("[Proposer] Accept phase failed for request %s: insufficient quorum", utils.LoggingString(acceptMessage))
 	return false, nil
 }
 
 // RunCommitPhase commits the transaction request
-func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *cpb.BallotNumber, req *bankpb.TransactionRequest) error {
+func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *cpb.BallotNumber, req *bankpb.TransactionRequest, phase paxospb.PhaseType) error {
 	// Set committed flag and create commit message
 	p.stateLog.SetCommitted(sequenceNum)
 	commitMessage := &paxospb.CommitMessage{
 		B:           ballotNumber,
 		SequenceNum: sequenceNum,
+		Phase:       phase,
 		Message:     req,
 	}
 
@@ -181,7 +183,7 @@ func (p *Proposer) RunNewViewPhase(ballotNumber *cpb.BallotNumber, checkpointedS
 			sequenceNum := acceptedMessage.SequenceNum
 			acceptedCountMap[sequenceNum]++
 			if acceptedCountMap[sequenceNum] == p.config.F {
-				go p.RunCommitPhase(sequenceNum, ballotNumber, acceptedMessage.Message)
+				go p.RunCommitPhase(sequenceNum, ballotNumber, acceptedMessage.Message, acceptedMessage.Phase)
 			}
 		}
 	}

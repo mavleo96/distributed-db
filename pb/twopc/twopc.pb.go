@@ -78,6 +78,7 @@ type TwoPCPrepareMessage struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	Transaction   *bank.Transaction        `protobuf:"bytes,1,opt,name=transaction,proto3" json:"transaction,omitempty"`
 	Message       *bank.TransactionRequest `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	NodeID        string                   `protobuf:"bytes,3,opt,name=nodeID,proto3" json:"nodeID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -126,11 +127,19 @@ func (x *TwoPCPrepareMessage) GetMessage() *bank.TransactionRequest {
 	return nil
 }
 
+func (x *TwoPCPrepareMessage) GetNodeID() string {
+	if x != nil {
+		return x.NodeID
+	}
+	return ""
+}
+
 type TwoPCPrepareResponse struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	Response      ResponseType             `protobuf:"varint,1,opt,name=response,proto3,enum=pb.ResponseType" json:"response,omitempty"`
 	Transaction   *bank.Transaction        `protobuf:"bytes,2,opt,name=transaction,proto3" json:"transaction,omitempty"`
 	Message       *bank.TransactionRequest `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	NodeID        string                   `protobuf:"bytes,4,opt,name=nodeID,proto3" json:"nodeID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -186,11 +195,19 @@ func (x *TwoPCPrepareResponse) GetMessage() *bank.TransactionRequest {
 	return nil
 }
 
+func (x *TwoPCPrepareResponse) GetNodeID() string {
+	if x != nil {
+		return x.NodeID
+	}
+	return ""
+}
+
 type TwoPCCommitMessage struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	Response      ResponseType             `protobuf:"varint,1,opt,name=response,proto3,enum=pb.ResponseType" json:"response,omitempty"`
 	Transaction   *bank.Transaction        `protobuf:"bytes,2,opt,name=transaction,proto3" json:"transaction,omitempty"`
 	Message       *bank.TransactionRequest `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	NodeID        string                   `protobuf:"bytes,4,opt,name=nodeID,proto3" json:"nodeID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -246,6 +263,13 @@ func (x *TwoPCCommitMessage) GetMessage() *bank.TransactionRequest {
 	return nil
 }
 
+func (x *TwoPCCommitMessage) GetNodeID() string {
+	if x != nil {
+		return x.NodeID
+	}
+	return ""
+}
+
 type TwoPCAckMessage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeID        string                 `protobuf:"bytes,1,opt,name=nodeID,proto3" json:"nodeID,omitempty"`
@@ -295,18 +319,21 @@ var File_twopc_proto protoreflect.FileDescriptor
 const file_twopc_proto_rawDesc = "" +
 	"\n" +
 	"\vtwopc.proto\x12\x02pb\x1a\n" +
-	"bank.proto\"z\n" +
+	"bank.proto\"\x92\x01\n" +
 	"\x13TwoPCPrepareMessage\x121\n" +
 	"\vtransaction\x18\x01 \x01(\v2\x0f.pb.TransactionR\vtransaction\x120\n" +
-	"\amessage\x18\x02 \x01(\v2\x16.pb.TransactionRequestR\amessage\"\xa9\x01\n" +
+	"\amessage\x18\x02 \x01(\v2\x16.pb.TransactionRequestR\amessage\x12\x16\n" +
+	"\x06nodeID\x18\x03 \x01(\tR\x06nodeID\"\xc1\x01\n" +
 	"\x14TwoPCPrepareResponse\x12,\n" +
 	"\bresponse\x18\x01 \x01(\x0e2\x10.pb.ResponseTypeR\bresponse\x121\n" +
 	"\vtransaction\x18\x02 \x01(\v2\x0f.pb.TransactionR\vtransaction\x120\n" +
-	"\amessage\x18\x03 \x01(\v2\x16.pb.TransactionRequestR\amessage\"\xa7\x01\n" +
+	"\amessage\x18\x03 \x01(\v2\x16.pb.TransactionRequestR\amessage\x12\x16\n" +
+	"\x06nodeID\x18\x04 \x01(\tR\x06nodeID\"\xbf\x01\n" +
 	"\x12TwoPCCommitMessage\x12,\n" +
 	"\bresponse\x18\x01 \x01(\x0e2\x10.pb.ResponseTypeR\bresponse\x121\n" +
 	"\vtransaction\x18\x02 \x01(\v2\x0f.pb.TransactionR\vtransaction\x120\n" +
-	"\amessage\x18\x03 \x01(\v2\x16.pb.TransactionRequestR\amessage\")\n" +
+	"\amessage\x18\x03 \x01(\v2\x16.pb.TransactionRequestR\amessage\x12\x16\n" +
+	"\x06nodeID\x18\x04 \x01(\tR\x06nodeID\")\n" +
 	"\x0fTwoPCAckMessage\x12\x16\n" +
 	"\x06nodeID\x18\x01 \x01(\tR\x06nodeID*Q\n" +
 	"\fResponseType\x12\r\n" +

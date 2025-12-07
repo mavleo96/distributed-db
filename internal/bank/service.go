@@ -2,7 +2,6 @@ package bank
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/paxos"
@@ -113,18 +112,34 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 	// 	return paxos.EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "old timestamp")
 	// }
 
-	// Identify if intracluster or intercluster request
-	isIntracluster, _, err := s.findTransactionType(req.Transaction)
-	if err != nil {
-		return EmptyTransactionResponse, status.Error(codes.FailedPrecondition, err.Error())
-	}
-	if !isIntracluster {
-		log.Fatalf("[TransferRequest] Intercluster request: %s", utils.LoggingString(req))
-		return EmptyTransactionResponse, status.Errorf(codes.FailedPrecondition, "intercluster request")
-	}
-
 	// Handle transaction request
-	err = s.PaxosServer.HandleTransactionRequest(req)
+	var err error
+	switch req.Transaction.Type {
+	case bankpb.Type_TYPE_READ:
+		// err = s.ReadRequestHandler(req)
+		balance, err := s.ReadRequestHandler(req)
+		if err != nil {
+			return EmptyTransactionResponse, status.Error(codes.FailedPrecondition, err.Error())
+		}
+		result = balance
+		response := &bankpb.TransactionResponse{
+			B:         currentBallotNumber,
+			Timestamp: req.Timestamp,
+			Sender:    req.Sender,
+			Result:    result,
+		}
+		s.logger.AddSentTransactionResponse(response)
+		return response, nil
+
+	case bankpb.Type_TYPE_SEND:
+		if s.isIntraclusterRequest(req.Transaction) {
+			err = s.IntraClusterRequestHandler(req)
+		} else {
+			err = s.InterClusterRequestHandler(req)
+		}
+	default:
+		log.Fatalf("[TransferRequest] Invalid transaction type: %s", utils.LoggingString(req))
+	}
 	if err != nil {
 		return EmptyTransactionResponse, status.Error(codes.FailedPrecondition, err.Error())
 	}
@@ -148,7 +163,7 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 func (s *BankServer) ReadOnlyRequest(ctx context.Context, req *bankpb.TransactionRequest) (*bankpb.TransactionResponse, error) {
 
 	// TODO: Temporary logic
-	balance, err := s.bankDB.GetBalance(req.Transaction.Sender)
+	balance, err := s.DB.GetBalance(req.Transaction.Sender)
 	if err != nil {
 		return nil, err
 	}
@@ -173,24 +188,11 @@ func (s *BankServer) ForwardToLeader(leader string, req *bankpb.TransactionReque
 }
 
 // findTransactionType finds the type of transaction and the cluster of the receiver
-// Returns: (isIntracluster, receiverCluster, error)
-func (s *BankServer) findTransactionType(t *bankpb.Transaction) (bool, string, error) {
-	// Check if sender is in my shard
-	if !slices.Contains(s.shardMap[s.ClusterID], t.Sender) {
-		return false, "", status.Errorf(codes.FailedPrecondition, "send account not available in this cluster")
-	}
-
+// Returns: isIntraclusterRequest
+func (s *BankServer) isIntraclusterRequest(t *bankpb.Transaction) bool {
 	// Check which cluster the receiver is in
-	receiverClusterID := s.ClusterID
-	for clusterID, accounts := range s.shardMap {
-		if slices.Contains(accounts, t.Receiver) {
-			receiverClusterID = clusterID
-			break
-		}
+	if s.shardMap[t.Receiver] == s.Node.ClusterID {
+		return true
 	}
-
-	if receiverClusterID == s.ClusterID {
-		return true, receiverClusterID, nil
-	}
-	return false, receiverClusterID, nil
+	return false
 }

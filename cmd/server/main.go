@@ -15,8 +15,10 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/database"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/paxos"
+	"github.com/mavleo96/2pc-mavleo96/internal/twopc"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
+	twopcpb "github.com/mavleo96/2pc-mavleo96/pb/twopc"
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
 )
@@ -131,6 +133,7 @@ type ServerData struct {
 	db         *database.Database
 	bankNode   *bank.BankServer
 	paxosNode  *paxos.PaxosServer
+	twopcNode  *twopc.TwoPCServer
 }
 
 // CreateServer creates a server with the given data
@@ -149,6 +152,7 @@ func CreateServer(ctx context.Context, selfNode *models.Node, clusterMap models.
 	log.Infof("[Main] Created bank server with address: %s", selfNode.Address)
 	bankpb.RegisterBankNodeServer(grpcServer, node)
 	paxospb.RegisterPaxosNodeServer(grpcServer, node.PaxosServer)
+	twopcpb.RegisterTwoPCNodeServer(grpcServer, node.TwoPCServer)
 
 	// Start server (it will stop when ctx is cancelled)
 	go node.Start(ctx)
@@ -157,6 +161,7 @@ func CreateServer(ctx context.Context, selfNode *models.Node, clusterMap models.
 		grpcServer: grpcServer,
 		db:         db,
 		bankNode:   node,
-		paxosNode:  nil,
+		paxosNode:  node.PaxosServer,
+		twopcNode:  node.TwoPCServer,
 	}, nil
 }

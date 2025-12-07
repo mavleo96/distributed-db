@@ -16,12 +16,14 @@ service TwoPCNode {
 message TwoPCPrepareMessage {
     Transaction transaction = 1;
     TransactionRequest message = 2;
+    string nodeID = 3;
 }
 
 message TwoPCPrepareResponse {
     ResponseType response = 1;
     Transaction transaction = 2;
     TransactionRequest message = 3;
+    string nodeID = 4;
 }
 
 // ---------- Commit Phase ----------
@@ -30,6 +32,7 @@ message TwoPCCommitMessage {
     ResponseType response = 1;
     Transaction transaction = 2;
     TransactionRequest message = 3;
+    string nodeID = 4;
 }
 
 message TwoPCAckMessage {

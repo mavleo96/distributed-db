@@ -32,8 +32,7 @@ func (s *StateLog) GetSequenceNumber(request *bankpb.TransactionRequest) int64 {
 }
 
 // AssignSequenceNumberAndCreateRecord assigns a sequence number to a log record for a given digest and creates a new log record if not found
-// func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *pb.BallotNumber, request *bankpb.TransactionRequest, phase paxospb.PhaseType) int64 {
-func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *cpb.BallotNumber, request *bankpb.TransactionRequest) int64 {
+func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *cpb.BallotNumber, request *bankpb.TransactionRequest, phase paxospb.PhaseType) int64 {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
@@ -58,24 +57,25 @@ func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *cpb.BallotN
 		sequenceNum = utils.Max(utils.Keys(s.log)) + 1
 	}
 	// s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request, phase)
-	s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request)
+	s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request, phase)
 
 	return sequenceNum
 }
 
 // CreateRecordIfNotExists creates a new log record if not found
 // func (s *StateLog) CreateRecordIfNotExists(ballotNumber *pb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest, phase paxospb.PhaseType) {
-func (s *StateLog) CreateRecordIfNotExists(ballotNumber *cpb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest) {
+func (s *StateLog) CreateRecordIfNotExists(ballotNumber *cpb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest, phase paxospb.PhaseType) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if _, exists := s.log[sequenceNum]; !exists {
 		// s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request, phase)
-		s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request)
+		s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request, phase)
 	}
 	// if ballotNumberIsHigher(s.log[sequenceNum].b, ballotNumber) {
 	if utils.CompareBallotNumbers(ballotNumber, s.log[sequenceNum].b) == 1 {
 		s.log[sequenceNum].b = ballotNumber
 		s.log[sequenceNum].request = request
+		s.log[sequenceNum].phase = phase
 	}
 }
 
@@ -137,17 +137,17 @@ func (s *StateLog) SetRequest(sequenceNum int64, request *bankpb.TransactionRequ
 	record.request = request
 }
 
-// // GetPhase returns the phase for a given sequence number
-// func (s *StateLog) GetPhase(sequenceNum int64) paxospb.PhaseType {
-// 	s.mutex.RLock()
-// 	defer s.mutex.RUnlock()
-// 	record, exists := s.log[sequenceNum]
-// 	if !exists {
-// 		// TODO: possible bug here sequence number is not assigned yet
-// 		return paxospb.PhaseType_PHASE_NULL
-// 	}
-// 	return record.phase
-// }
+// GetPhase returns the phase for a given sequence number
+func (s *StateLog) GetPhase(sequenceNum int64) paxospb.PhaseType {
+	s.mutex.RLock()
+	defer s.mutex.RUnlock()
+	record, exists := s.log[sequenceNum]
+	if !exists {
+		// TODO: possible bug here sequence number is not assigned yet
+		return paxospb.PhaseType_PHASE_NULL
+	}
+	return record.phase
+}
 
 // IsAccepted returns true if the transaction is accepted
 func (s *StateLog) IsAccepted(sequenceNum int64) bool {
@@ -222,7 +222,7 @@ func (s *StateLog) GetPendingCount() int64 {
 	defer s.mutex.RUnlock()
 	pendingCount := int64(0)
 	for _, record := range s.log {
-		if !record.executed {
+		if record.accepted && !record.executed {
 			pendingCount++
 		}
 	}
@@ -251,12 +251,15 @@ func (s *StateLog) GetAcceptedLog() []*paxospb.AcceptedMessage {
 	defer s.mutex.RUnlock()
 	acceptedLog := make([]*paxospb.AcceptedMessage, 0)
 	for _, record := range s.log {
-		acceptedLog = append(acceptedLog, &paxospb.AcceptedMessage{
-			B:           record.b,
-			SequenceNum: record.sequenceNum,
-			Message:     record.request,
-			NodeID:      s.id,
-		})
+		if record.accepted {
+			acceptedLog = append(acceptedLog, &paxospb.AcceptedMessage{
+				B:           record.b,
+				SequenceNum: record.sequenceNum,
+				Phase:       record.phase,
+				Message:     record.request,
+				NodeID:      s.id,
+			})
+		}
 	}
 	return acceptedLog
 }

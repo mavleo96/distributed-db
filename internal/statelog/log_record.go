@@ -3,6 +3,7 @@ package statelog
 import (
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
+	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 )
 
 // logRecord is a struct that contains the log record for a transaction
@@ -13,7 +14,7 @@ type logRecord struct {
 	accepted    bool
 	committed   bool
 	executed    bool
-	// phase       paxospb.PhaseType
+	phase       paxospb.PhaseType
 }
 
 // statusString returns the status string for a given log record
@@ -34,8 +35,7 @@ func statusString(record *logRecord) string {
 }
 
 // CreateLogRecord creates a new log record
-// func createLogRecord(ballotNumber *pb.BallotNumber, sequenceNumber int64, request *bankpb.TransactionRequest, phase paxospb.PhaseType) *logRecord {
-func createLogRecord(ballotNumber *cpb.BallotNumber, sequenceNumber int64, request *bankpb.TransactionRequest) *logRecord {
+func createLogRecord(ballotNumber *cpb.BallotNumber, sequenceNumber int64, request *bankpb.TransactionRequest, phase paxospb.PhaseType) *logRecord {
 	return &logRecord{
 		b:           ballotNumber,
 		sequenceNum: sequenceNumber,
@@ -43,6 +43,6 @@ func createLogRecord(ballotNumber *cpb.BallotNumber, sequenceNumber int64, reque
 		accepted:    false,
 		committed:   false,
 		executed:    false,
-		// phase:       phase,
+		phase:       phase,
 	}
 }

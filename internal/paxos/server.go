@@ -87,8 +87,8 @@ func (s *PaxosServer) GetTimer() *timer.SimpleTimer {
 	return s.phaseManager.Timer
 }
 
-func (s *PaxosServer) HandleTransactionRequest(req *bankpb.TransactionRequest) error {
-	return s.proposer.HandleTransactionRequest(req)
+func (s *PaxosServer) HandleTransactionRequest(req *bankpb.TransactionRequest, phase paxospb.PhaseType) error {
+	return s.proposer.HandleTransactionRequest(req, phase)
 }
 
 func (s *PaxosServer) IsLeader() bool {
@@ -97,6 +97,10 @@ func (s *PaxosServer) IsLeader() bool {
 
 func (s *PaxosServer) GetBallotNumber() *cpb.BallotNumber {
 	return s.phaseManager.GetBallotNumber()
+}
+
+func (s *PaxosServer) GetExecutor() interfaces.ExecutorInterface {
+	return s.executor
 }
 
 // Builder and Reset methods

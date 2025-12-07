@@ -108,15 +108,15 @@ func ackMessageString(x *paxospb.AckMessage, short bool) string {
 }
 
 func acceptMessageString(x *paxospb.AcceptMessage) string {
-	return fmt.Sprintf("<ACCEPT, %s, %d, %s>", ballotNumberString(x.B), x.SequenceNum, transactionRequestString(x.Message))
+	return fmt.Sprintf("<ACCEPT, %s, %d, %s, %s>", ballotNumberString(x.B), x.SequenceNum, x.Phase.String(), transactionRequestString(x.Message))
 }
 
 func acceptedMessageString(x *paxospb.AcceptedMessage) string {
-	return fmt.Sprintf("<ACCEPTED, %s, %d, %s, %s>", ballotNumberString(x.B), x.SequenceNum, transactionRequestString(x.Message), x.NodeID)
+	return fmt.Sprintf("<ACCEPTED, %s, %d, %s, %s, %s>", ballotNumberString(x.B), x.SequenceNum, x.Phase.String(), transactionRequestString(x.Message), x.NodeID)
 }
 
 func commitMessageString(x *paxospb.CommitMessage) string {
-	return fmt.Sprintf("<COMMIT, %s, %d, %s>", ballotNumberString(x.B), x.SequenceNum, transactionRequestString(x.Message))
+	return fmt.Sprintf("<COMMIT, %s, %d, %s, %s>", ballotNumberString(x.B), x.SequenceNum, x.Phase.String(), transactionRequestString(x.Message))
 }
 
 func newViewMessageString(x *paxospb.NewViewMessage, short bool) string {

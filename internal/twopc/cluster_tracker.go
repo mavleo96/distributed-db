@@ -15,10 +15,10 @@ type PeerClusterTracker struct {
 }
 
 // GetLeader returns the leader of a cluster
-func (c *PeerClusterTracker) GetLeader(clusterID string) string {
+func (c *PeerClusterTracker) GetLeader(clusterID string) *models.Node {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
-	return c.leaderMap[clusterID]
+	return c.peerClusters[clusterID][c.leaderMap[clusterID]]
 }
 
 // SetLeader sets the leader of a cluster

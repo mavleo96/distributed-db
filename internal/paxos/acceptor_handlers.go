@@ -27,13 +27,14 @@ func (a *Acceptor) AcceptRequestHandler(acceptMessage *paxospb.AcceptMessage) (*
 	}
 
 	// Create record if not exists
-	a.stateLog.CreateRecordIfNotExists(acceptMessage.B, acceptMessage.SequenceNum, acceptMessage.Message)
+	a.stateLog.CreateRecordIfNotExists(acceptMessage.B, acceptMessage.SequenceNum, acceptMessage.Message, acceptMessage.Phase)
 	if a.stateLog.GetPendingCount() > 0 {
 		a.phaseManager.Timer.StartIfNotRunning()
 	}
 
 	// Acquire locks for the request if not executed
-	if !a.stateLog.IsExecuted(acceptMessage.SequenceNum) {
+	req := acceptMessage.Message.Transaction
+	if req.Type != bankpb.Type_TYPE_NOOP && !a.stateLog.IsExecuted(acceptMessage.SequenceNum) {
 		if !a.executor.AcquireLocks(acceptMessage.Message) {
 			log.Warnf("[Acceptor] Locks: Failed to acquire locks for request %s", utils.LoggingString(acceptMessage.Message))
 			return nil, errors.New("locks not acquired")
@@ -72,13 +73,14 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 	}
 
 	// Create record if not exists
-	a.stateLog.CreateRecordIfNotExists(commitMessage.B, commitMessage.SequenceNum, commitMessage.Message)
+	a.stateLog.CreateRecordIfNotExists(commitMessage.B, commitMessage.SequenceNum, commitMessage.Message, commitMessage.Phase)
 	if a.stateLog.GetPendingCount() > 0 {
 		a.phaseManager.Timer.StartIfNotRunning()
 	}
 
 	// Acquire locks for the request if not executed
-	if !a.stateLog.IsExecuted(commitMessage.SequenceNum) {
+	req := commitMessage.Message.Transaction
+	if req.Type != bankpb.Type_TYPE_NOOP && !a.stateLog.IsExecuted(commitMessage.SequenceNum) {
 		if !a.executor.AcquireLocks(commitMessage.Message) {
 			log.Warnf("[Acceptor] Locks: Failed to acquire locks for request %s", utils.LoggingString(commitMessage.Message))
 			return nil, errors.New("locks not acquired")

@@ -85,7 +85,7 @@ func (p *Proposer) SendAcceptMessage(acceptMessage *paxospb.AcceptMessage, respo
 
 	// Multicast accept request to all peers
 	wg := sync.WaitGroup{}
-	log.Infof("[SendAcceptMessage] Sending accept message %s", utils.LoggingString(acceptMessage.Message))
+	log.Infof("[SendAcceptMessage] Sending accept message %s", utils.LoggingString(acceptMessage))
 	for _, peer := range p.peers {
 		wg.Add(1)
 		go func(peer *models.Node) {
@@ -113,7 +113,7 @@ func (p *Proposer) BroadcastCommitMessage(commitMessage *paxospb.CommitMessage) 
 	p.logger.AddSentCommitMessage(commitMessage)
 
 	// Multicast commit request to all peers
-	log.Infof("[BroadcastCommitMessage] Broadcasting commit request %s", utils.LoggingString(commitMessage.Message))
+	log.Infof("[BroadcastCommitMessage] Broadcasting commit request %s", utils.LoggingString(commitMessage))
 	for _, peer := range p.peers {
 		go func(peer *models.Node) {
 			_, err := peer.PaxosClient.CommitRequest(p.serverCtx, commitMessage)

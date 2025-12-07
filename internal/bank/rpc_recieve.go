@@ -5,6 +5,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -35,7 +36,8 @@ func (s *BankServer) ForwardRequest(ctx context.Context, req *bankpb.Transaction
 
 	// Handle transaction request if not already handled
 	if sequenceNum := s.PaxosServer.GetStateLog().GetSequenceNumber(req); sequenceNum == 0 {
-		s.PaxosServer.HandleTransactionRequest(req)
+		// TODO: Handle intercluster request
+		s.PaxosServer.HandleTransactionRequest(req, paxospb.PhaseType_PHASE_NULL)
 	}
 
 	return &emptypb.Empty{}, nil

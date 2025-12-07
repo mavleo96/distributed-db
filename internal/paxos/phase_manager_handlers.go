@@ -144,7 +144,7 @@ collectLoop:
 
 	// Update state with new accept messages
 	for _, acceptMessage := range acceptMessages {
-		pm.stateLog.CreateRecordIfNotExists(ballotNumber, acceptMessage.SequenceNum, acceptMessage.Message)
+		pm.stateLog.CreateRecordIfNotExists(ballotNumber, acceptMessage.SequenceNum, acceptMessage.Message, acceptMessage.Phase)
 		pm.stateLog.SetAccepted(acceptMessage.SequenceNum)
 	}
 	// Set leader and reset proposer contexts
