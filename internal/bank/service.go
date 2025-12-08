@@ -10,7 +10,6 @@ import (
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/proto"
 )
 
 // TransferRequest is a RPC handler for the TransferRequest service
@@ -49,33 +48,10 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 
 	// Forward request to leader
 	if currentBallotNumber.NodeID != s.ID {
-		// Check dedup table
-		// timestamp, _ := s.dedupTable.GetLastResult(req.Sender)
-		_, executed := s.PaxosServer.GetDedupTable().GetResult(req.Sender, req.Timestamp)
-		if executed {
-			log.Warnf("[TransferRequest] Ignored %s; Already processed", utils.LoggingString(req))
-			return EmptyTransactionResponse, status.Errorf(codes.AlreadyExists, "already processed")
+		err := s.ForwardToLeaderHandler(req, currentBallotNumber)
+		if err != nil {
+			return EmptyTransactionResponse, status.Error(codes.Aborted, err.Error())
 		}
-
-		// If request is already accepted in current ballot number, return empty transaction response
-		sequenceNum := s.PaxosServer.GetStateLog().GetSequenceNumber(req)
-		if s.PaxosServer.GetStateLog().IsAccepted(sequenceNum) && proto.Equal(s.PaxosServer.GetStateLog().GetBallotNumber(sequenceNum), currentBallotNumber) {
-			log.Warnf("[TransferRequest] Request %s already accepted", utils.LoggingString(req))
-			return EmptyTransactionResponse, status.Errorf(codes.Aborted, "not leader; already accepted")
-		}
-
-		// Logger: Add received transaction request
-		s.logger.AddReceivedTransactionRequest(req)
-
-		// Start timer if request is not already accepted
-		if sequenceNum == 0 || s.PaxosServer.GetStateLog().GetPendingCount() > 0 {
-			s.PaxosServer.GetTimer().StartIfNotRunning()
-		}
-
-		// Forward request to leader
-		leader := currentBallotNumber.NodeID
-		go s.ForwardToLeader(leader, req)
-		return EmptyTransactionResponse, status.Errorf(codes.Aborted, "not leader; forwarded to leader")
 	}
 
 	// Leader logic
@@ -157,34 +133,6 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 	s.logger.AddSentTransactionResponse(response)
 
 	return response, nil
-}
-
-// ReadOnlyRequest is a read-only request to the bank server
-func (s *BankServer) ReadOnlyRequest(ctx context.Context, req *bankpb.TransactionRequest) (*bankpb.TransactionResponse, error) {
-
-	// TODO: Temporary logic
-	balance, err := s.DB.GetBalance(req.Transaction.Sender)
-	if err != nil {
-		return nil, err
-	}
-	log.Infof("ReadOnlyRequest: %s, Balance: %d", req.Transaction.String(), balance)
-
-	return &bankpb.TransactionResponse{
-		B:         s.PaxosServer.GetBallotNumber(),
-		Timestamp: req.Timestamp,
-		Sender:    req.Sender,
-		Result:    balance,
-	}, nil
-}
-
-// ForwardToLeader forwards the request to the leader
-func (s *BankServer) ForwardToLeader(leader string, req *bankpb.TransactionRequest) {
-	// Logger: Add forwarded transaction request
-	s.logger.AddForwardedTransactionRequest(req)
-
-	// Forward request to leader
-	log.Infof("[ForwardToLeader] Forwarding request %s to leader %s", utils.LoggingString(req), leader)
-	s.peers[leader].BankClient.ForwardRequest(context.Background(), req)
 }
 
 // findTransactionType finds the type of transaction and the cluster of the receiver

@@ -1,7 +1,6 @@
 package database
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
@@ -25,9 +24,7 @@ func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[
 			accountIDs.Add(accountID)
 		}
 	}
-	fmt.Printf("Account IDs: %v\n", accountIDs)
 	balances, err := d.GetBalances(accountIDs.Elements())
-	fmt.Printf("Balances: %v\n", balances)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +37,6 @@ func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[
 		amount := amounts[sequenceNum]
 		senderPresent := slices.Contains(accountIDsInDB, senderIDs[sequenceNum])
 		receiverPresent := slices.Contains(accountIDsInDB, receiverIDs[sequenceNum])
-		fmt.Printf("Seq: %d, Sender: %d (%t), Receiver: %d (%t), Amount: %d\n", sequenceNum, senderIDs[sequenceNum], senderPresent, receiverIDs[sequenceNum], receiverPresent, amount)
 		if senderPresent && balances[senderIDs[sequenceNum]] < amount {
 			results[sequenceNum] = false
 			continue

@@ -1,13 +1,17 @@
 package bank
 
 import (
+	"context"
 	"errors"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	twopcpb "github.com/mavleo96/2pc-mavleo96/pb/twopc"
 	log "github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // IntraClusterRequestHandler handles the intra-cluster request
@@ -78,7 +82,44 @@ func (s *BankServer) ReadRequestHandler(req *bankpb.TransactionRequest) (int64, 
 }
 
 // ForwardToLeaderHandler forwards the request to the leader
-func (s *BankServer) ForwardToLeaderHandler(req *bankpb.TransactionRequest) error {
-	// return s.TransferRequest(ctx, req)
-	return nil
+func (s *BankServer) ForwardToLeaderHandler(req *bankpb.TransactionRequest, currentBallotNumber *cpb.BallotNumber) error {
+
+	// Check dedup table
+	_, executed := s.PaxosServer.GetDedupTable().GetResult(req.Sender, req.Timestamp)
+	if executed {
+		log.Warnf("[ForwardToLeaderHandler] Ignored %s; Already processed", utils.LoggingString(req))
+		return status.Errorf(codes.AlreadyExists, "already processed")
+	}
+
+	// If request is already accepted in current ballot number, return empty transaction response
+	sequenceNum := s.PaxosServer.GetStateLog().GetSequenceNumber(req)
+	ballotNumber := s.PaxosServer.GetStateLog().GetBallotNumber(sequenceNum)
+	if s.PaxosServer.GetStateLog().IsAccepted(sequenceNum) && utils.CompareBallotNumbers(ballotNumber, currentBallotNumber) == 0 {
+		log.Warnf("[ForwardToLeaderHandler] Request %s already accepted", utils.LoggingString(req))
+		return status.Errorf(codes.Aborted, "not leader; already accepted")
+	}
+
+	// Logger: Add received transaction request
+	s.logger.AddReceivedTransactionRequest(req)
+
+	// TODO: Temporary logic; IGNORE IF REQUEST IS READ
+	if req.Transaction.Type == bankpb.Type_TYPE_READ {
+		log.Warnf("[ForwardToLeaderHandler] Ignored read request %s", utils.LoggingString(req))
+		return status.Errorf(codes.Aborted, "read request")
+	}
+
+	// Start timer if request is not already accepted
+	if sequenceNum == 0 || s.PaxosServer.GetStateLog().GetPendingCount() > 0 {
+		s.PaxosServer.GetTimer().StartIfNotRunning()
+	}
+
+	// Forward request to leader
+	go func(leader string, req *bankpb.TransactionRequest) {
+		s.logger.AddForwardedTransactionRequest(req)
+
+		log.Infof("[ForwardToLeaderHandler] Forwarding request %s to leader %s", utils.LoggingString(req), leader)
+		s.peers[leader].BankClient.ForwardRequest(context.Background(), req)
+	}(currentBallotNumber.NodeID, req)
+
+	return status.Errorf(codes.Aborted, "not leader; forwarded to leader")
 }
