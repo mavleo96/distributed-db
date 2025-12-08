@@ -4,8 +4,6 @@ import (
 	"context"
 	"sync"
 
-	"github.com/mavleo96/2pc-mavleo96/internal/utils"
-	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -124,11 +122,11 @@ func (wp *WorkerPool) work(workerID int64) {
 			log.Infof("Worker %d: Context done. Exiting...", workerID)
 			return
 		case data := <-wp.workerChMap[workerID]:
-			response, err := wp.process(workerID, data)
+			_, err := wp.process(workerID, data)
 			if err != nil {
 				log.Errorf("Worker %d: Error: %s", workerID, err)
 			}
-			log.Infof("Worker %d: %s <- %s", workerID, utils.LoggingString(data.(*bankpb.Transaction)), utils.LoggingString(response.(*bankpb.TransactionResponse)))
+			// log.Infof("Worker %d: %s <- %s", workerID, utils.LoggingString(data.(*bankpb.Transaction)), utils.LoggingString(response.(*bankpb.TransactionResponse)))
 			wp.signalCh <- workerID
 			// Mark as idle AFTER sending signal to avoid blocking condition
 			// This ensures the worker is marked idle after sending signal to avoid blocking the coordinator

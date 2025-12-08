@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
+	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	log "github.com/sirupsen/logrus"
 )
 
 const (
@@ -16,7 +18,7 @@ const (
 )
 
 // ProcessTransaction processes a transaction with retries and updates the leader node if leader changes
-func ProcessTransaction(t *bankpb.Transaction, nodeMap map[string]*models.Node, leaderNode string, timestamp int64) (*bankpb.TransactionResponse, error) {
+func ProcessTransaction(workerID int64, t *bankpb.Transaction, nodeMap map[string]*models.Node, leaderNode string, timestamp int64) (*bankpb.TransactionResponse, error) {
 	// Create a TransactionRequest with timestamp (uid) and sender
 	// timestamp := time.Now().UnixMilli()
 	request := &bankpb.TransactionRequest{
@@ -70,12 +72,14 @@ retryLoop:
 				wg.Wait()
 				close(responseCh)
 			}()
+			log.Warnf("Worker %d: %s <- timeout attempt %d", workerID, utils.LoggingString(request), attempt)
 			continue retryLoop
 		case response := <-responseCh:
 			go func() {
 				wg.Wait()
 				close(responseCh)
 			}()
+			log.Infof("Worker %d: %s <- %s", workerID, utils.LoggingString(request), utils.LoggingString(response))
 			return response, nil
 		}
 	}

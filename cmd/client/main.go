@@ -239,7 +239,7 @@ func printAccountBalancesForCluster(clusterID string, nodeIDs []string, accountI
 	// Print header row
 	fmt.Printf("%-12s", "account id")
 	for _, nodeID := range nodeIDs {
-		fmt.Printf(" %s", nodeID)
+		fmt.Printf(" %-3s", nodeID)
 	}
 	fmt.Println("")
 

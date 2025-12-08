@@ -54,7 +54,7 @@ func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNo
 
 		// Process transaction
 		timeStart := time.Now()
-		response, err := ProcessTransaction(t, cluster, leaderNode, timestamp)
+		response, err := ProcessTransaction(workerID, t, cluster, leaderNode, timestamp)
 		if err != nil {
 			log.Errorf("Error processing transaction: %v", err)
 			return nil, err
