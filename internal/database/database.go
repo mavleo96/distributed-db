@@ -10,13 +10,14 @@ import (
 
 // Database represents the database
 type Database struct {
-	mu sync.Mutex
-	db *bbolt.DB
-	lm *LockManager
+	mu  sync.Mutex
+	db  *bbolt.DB
+	lm  *LockManager
+	wal *WAL
 }
 
 // Init initializes the database and the lock manager.
-func (d *Database) Init(dbPath string) error {
+func (d *Database) Init(dbPath string, walPath string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
@@ -29,6 +30,13 @@ func (d *Database) Init(dbPath string) error {
 		return err
 	}
 	d.db = boltDB
+
+	// Create the WAL
+	wal, err := CreateWAL(walPath)
+	if err != nil {
+		return err
+	}
+	d.wal = wal
 
 	// Update the database
 	err = d.db.Update(func(tx *bbolt.Tx) error {
@@ -123,13 +131,14 @@ func (d *Database) Reset(initBalance int64) error {
 }
 
 // CreateDatabase creates a new database.
-func CreateDatabase(dbPath string) (*Database, error) {
+func CreateDatabase(dbPath string, walPath string) (*Database, error) {
 	db := &Database{
-		mu: sync.Mutex{},
-		db: nil,
-		lm: nil,
+		mu:  sync.Mutex{},
+		db:  nil,
+		lm:  nil,
+		wal: nil,
 	}
-	err := db.Init(dbPath)
+	err := db.Init(dbPath, walPath)
 	if err != nil {
 		return nil, err
 	}

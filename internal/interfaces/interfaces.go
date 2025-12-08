@@ -15,6 +15,7 @@ type ExecutorInterface interface {
 	GetLastExecutedSequenceNum() int64
 	GetExecutionTriggerChannel() chan<- executor.ExecuteRequest
 	GetInstallCheckpointChannel() chan<- executor.CheckpointInstallRequest
+	GetBalances(clientIDs []int64) (map[int64]int64, error)
 	GetBalance(clientID int64) (int64, error)
 	GetDBState() (map[int64]int64, error)
 	AcquireLocks(req *bankpb.TransactionRequest) bool

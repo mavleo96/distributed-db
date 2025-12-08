@@ -14,8 +14,19 @@ import (
 
 // SendInitAccountsCommand sends an init accounts command to all nodes
 func SendInitAccountsCommand(nodeMap map[string]*models.Node, shardMap map[int64]string, balances map[int64]int64) error {
+	// Split balances by cluster
+	clusterBalances := make(map[string]map[int64]int64) // clusterID -> accountID -> balance
+	for accountID, balance := range balances {
+		clusterID := shardMap[accountID]
+		if _, exists := clusterBalances[clusterID]; !exists {
+			clusterBalances[clusterID] = make(map[int64]int64)
+		}
+		clusterBalances[clusterID][accountID] = balance
+	}
+
+	// Send init accounts command to each cluster
 	for _, node := range nodeMap {
-		resp, err := node.BankClient.InitAccountsRequest(context.Background(), &bankpb.AccountMapping{Mapping: shardMap, Balances: balances})
+		resp, err := node.BankClient.InitAccountsRequest(context.Background(), &bankpb.AccountMapping{Mapping: shardMap, Balances: clusterBalances[node.ClusterID]})
 		if err != nil {
 			log.Warnf("Error sending init accounts command to node %s: %v", node.ID, err)
 			return err

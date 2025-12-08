@@ -1,148 +1,179 @@
 package database
 
 import (
-	"errors"
+	"fmt"
+	"slices"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
+	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	"go.etcd.io/bbolt"
 )
 
 // UpdateTransaction processes a transaction by updating the balances of the sender and receiver.
 // It returns true if the transaction was successful, or false if the sender had insufficient funds.
-func (d *Database) UpdateTransaction(sender int64, receiver int64, amount int64) (bool, error) {
-	success := false
-	err := d.db.Update(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
+func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[int64]int64, amounts map[int64]int64, phases map[int64]paxospb.PhaseType) (map[int64]bool, error) {
+	// Get the balances of the sender and receiver
+	accountIDs := utils.NewSet[int64]()
+	accountIDsInDB, _ := d.GetAccountIDs()
+	for _, accountID := range senderIDs {
+		if slices.Contains(accountIDsInDB, accountID) {
+			accountIDs.Add(accountID)
+		}
+	}
+	for _, accountID := range receiverIDs {
+		if slices.Contains(accountIDsInDB, accountID) {
+			accountIDs.Add(accountID)
+		}
+	}
+	fmt.Printf("Account IDs: %v\n", accountIDs)
+	balances, err := d.GetBalances(accountIDs.Elements())
+	fmt.Printf("Balances: %v\n", balances)
+	if err != nil {
+		return nil, err
+	}
 
-		// Retrieve sender and receiver balances
-		senderBalBytes := b.Get(utils.Int64ToBytes(sender))
-		if senderBalBytes == nil {
-			return nil
+	results := make(map[int64]bool)
+
+	// Make updates to the balances; write to WAL
+	for sequenceNum := range amounts {
+		phase := phases[sequenceNum]
+		amount := amounts[sequenceNum]
+		senderPresent := slices.Contains(accountIDsInDB, senderIDs[sequenceNum])
+		receiverPresent := slices.Contains(accountIDsInDB, receiverIDs[sequenceNum])
+		fmt.Printf("Seq: %d, Sender: %d (%t), Receiver: %d (%t), Amount: %d\n", sequenceNum, senderIDs[sequenceNum], senderPresent, receiverIDs[sequenceNum], receiverPresent, amount)
+		if senderPresent && balances[senderIDs[sequenceNum]] < amount {
+			results[sequenceNum] = false
+			continue
 		}
 
-		receiverBalBytes := b.Get(utils.Int64ToBytes(receiver))
-		if receiverBalBytes == nil {
-			return nil
-		}
-		senderBal := utils.BytesToInt64(senderBalBytes)
-		receiverBal := utils.BytesToInt64(receiverBalBytes)
-
-		// Check if amount is valid and sender has sufficient balance
-		if amount <= 0 {
-			return nil
-		}
-		if senderBal < amount {
-			return nil
+		// Intracluster: no need to write to WAL
+		if phase == paxospb.PhaseType_PHASE_NULL {
+			balances[senderIDs[sequenceNum]] = balances[senderIDs[sequenceNum]] - amount
+			balances[receiverIDs[sequenceNum]] = balances[receiverIDs[sequenceNum]] + amount
 		}
 
-		// Update balances
-		err := b.Put(utils.Int64ToBytes(sender), utils.Int64ToBytes(senderBal-amount))
-		if err != nil {
-			return err
-		}
-		err = b.Put(utils.Int64ToBytes(receiver), utils.Int64ToBytes(receiverBal+amount))
-		if err != nil {
-			return err
-		}
-		success = true
-		return nil
-	})
-	return success, err
-}
-
-// GetBalance retrieves the balance of the given account.
-func (d *Database) GetBalance(accountID int64) (int64, error) {
-	var balance int64
-	err := d.db.View(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
-		}
-		balanceBytes := b.Get(utils.Int64ToBytes(accountID))
-		if balanceBytes == nil {
-			return errors.New("account not found")
-		}
-		val := utils.BytesToInt64(balanceBytes)
-		balance = val
-		return nil
-	})
-	return balance, err
-}
-
-// BatchGetBalances gets the balances of the given accounts.
-func (d *Database) BatchGetBalances(accountIDs []int64) (map[int64]int64, error) {
-	balances := make(map[int64]int64)
-	err := d.db.View(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
-		}
-		for _, accountID := range accountIDs {
-			balanceBytes := b.Get(utils.Int64ToBytes(accountID))
-			if balanceBytes == nil {
-				return errors.New("account not found")
+		// Intercluster: write to WAL
+		if phase == paxospb.PhaseType_PHASE_PREPARE {
+			// Update wal first
+			d.walUpdateRecordStart(sequenceNum)
+			if senderPresent {
+				sender := senderIDs[sequenceNum]
+				oldValue := balances[sender]
+				newValue := oldValue - amount
+				d.walUpdateRecordWrite(sequenceNum, sender, oldValue, newValue)
+				balances[sender] = newValue
 			}
-			balances[accountID] = utils.BytesToInt64(balanceBytes)
+			if receiverPresent {
+				receiver := receiverIDs[sequenceNum]
+				oldValue := balances[receiver]
+				newValue := oldValue + amount
+				d.walUpdateRecordWrite(sequenceNum, receiver, oldValue, newValue)
+				balances[receiver] = newValue
+			}
 		}
-		return nil
-	})
-	return balances, err
-}
 
-// SetBalance sets the balance of the given account.
-func (d *Database) SetBalance(accountID int64, balance int64) error {
-	return d.db.Update(func(tx *bbolt.Tx) error {
+		// Intercluster: commit
+		if phase == paxospb.PhaseType_PHASE_COMMIT {
+			d.walUpdateRecordCommit(sequenceNum)
+		}
+
+		// Intercluster: abort
+		if phase == paxospb.PhaseType_PHASE_ABORT {
+			d.walUpdateRecordAbort(sequenceNum)
+
+			walEntries, _ := d.wal.ReadAll()
+			abortByUndoRedo(balances, walEntries)
+		}
+		results[sequenceNum] = true
+	}
+
+	// Update balances in database
+	err = d.db.Update(func(tx *bbolt.Tx) error {
 		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
-		}
-		return b.Put(utils.Int64ToBytes(accountID), utils.Int64ToBytes(balance))
-	})
-}
 
-// GetDBState gets the current state of the database.
-func (d *Database) GetDBState() (map[int64]int64, error) {
-	dbState := make(map[int64]int64)
-
-	err := d.db.View(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
-		}
-		return b.ForEach(func(k, v []byte) error {
-			id := utils.BytesToInt64(k)
-			val := utils.BytesToInt64(v)
-			dbState[id] = val
-			return nil
-		})
-	})
-	return dbState, err
-}
-
-// BatchSetBalances sets the balances of the given accounts.
-func (d *Database) BatchSetBalances(balances map[int64]int64) error {
-	return d.db.Update(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
-		}
 		for accountID, balance := range balances {
-			return b.Put(utils.Int64ToBytes(accountID), utils.Int64ToBytes(balance))
+			err := b.Put(utils.Int64ToBytes(accountID), utils.Int64ToBytes(balance))
+			if err != nil {
+				return err
+			}
 		}
 		return nil
 	})
+
+	// // Truncate stale entries
+	// d.wal.TruncateStaleEntries()
+
+	return results, err
 }
 
-// resetDB resets the database by setting the initial balance for all accounts to the given value.
-func (d *Database) resetDB(initBalance int64) error {
-	err := d.db.Update(func(tx *bbolt.Tx) error {
-		b := tx.Bucket([]byte("balances"))
-		if b == nil {
-			return errors.New("balances bucket not found")
+// Undo and Redo methods
+func abortByUndoRedo(balances map[int64]int64, entry []WALEntry) error {
+	// Go through the entries in reverse order; UNDO
+	abortedSet := utils.NewSet[int64]()
+	for i := len(entry) - 1; i >= 0; i-- {
+		e := entry[i]
+		if e.Operation == "abort" {
+			abortedSet.Add(e.SequenceNum)
 		}
-		return b.ForEach(func(k, _ []byte) error {
-			return b.Put(k, utils.Int64ToBytes(initBalance))
-		})
+		if e.Operation == "write" {
+			balances[e.Key] = convertToInt64(e.OldValue)
+		}
+	}
+
+	// Go through the entries in reverse order; REDO
+	for i := range entry {
+		e := entry[i]
+		if abortedSet.Contains(e.SequenceNum) {
+			continue
+		}
+		if e.Operation == "write" {
+			balances[e.Key] = convertToInt64(e.NewValue)
+		}
+	}
+	return nil
+}
+
+func convertToInt64(value any) int64 {
+	switch v := value.(type) {
+	case float64:
+		return int64(v)
+	case int64:
+		return v
+	case int:
+		return int64(v)
+	}
+	return 0
+}
+
+// WAL Helper internal methods
+
+func (d *Database) walUpdateRecordStart(sequenceNum int64) error {
+	return d.wal.Append(WALEntry{
+		SequenceNum: sequenceNum,
+		Operation:   "start",
 	})
-	return err
+}
+
+func (d *Database) walUpdateRecordWrite(sequenceNum int64, accountID int64, oldValue int64, newValue int64) error {
+	return d.wal.Append(WALEntry{
+		SequenceNum: sequenceNum,
+		Operation:   "write",
+		Key:         accountID,
+		OldValue:    oldValue,
+		NewValue:    newValue,
+	})
+}
+
+func (d *Database) walUpdateRecordCommit(sequenceNum int64) error {
+	return d.wal.Append(WALEntry{
+		SequenceNum: sequenceNum,
+		Operation:   "commit",
+	})
+}
+
+func (d *Database) walUpdateRecordAbort(sequenceNum int64) error {
+	return d.wal.Append(WALEntry{
+		SequenceNum: sequenceNum,
+		Operation:   "abort",
+	})
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
+	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -47,25 +48,23 @@ executeLoop:
 				// Execute transaction
 				request := e.stateLog.GetRequest(i)
 				var result int64
-				var err error
+				// var err error
 				switch request.Transaction.Type {
 				case bankpb.Type_TYPE_SEND:
 					var success bool
 					t := request.Transaction
-					success, err = e.db.UpdateTransaction(t.Sender, t.Receiver, t.Amount)
+					// TODO: need to pass phase correctly and release locks correctly
+					s := map[int64]int64{i: t.Sender}
+					r := map[int64]int64{i: t.Receiver}
+					a := map[int64]int64{i: t.Amount}
+					p := map[int64]paxospb.PhaseType{i: paxospb.PhaseType_PHASE_PREPARE}
+					results, err := e.db.UpdateTransaction(s, r, a, p)
 					if err != nil {
 						log.Warn(err)
 					}
+					success = results[i]
 					e.db.ReleaseLocks(request)
 					result = utils.BoolToInt64(success)
-				// case bankpb.Type_TYPE_READ:
-				// var balance int64
-				// balance, err = e.db.GetBalance(request.Sender)
-				// if err != nil {
-				// 	log.Warn(err)
-				// }
-				// result = balance
-				// e.db.ReleaseLocks(request)
 				case bankpb.Type_TYPE_NOOP:
 					log.Warnf("[Executor] Sequence number %d is noop", i)
 					result = 0
@@ -122,11 +121,9 @@ executeLoop:
 
 			// Install checkpoint
 			snapshot := checkpoint.Snapshot
-			for clientID, balance := range snapshot {
-				err := e.db.SetBalance(clientID, balance)
-				if err != nil {
-					log.Fatalf("[Executor] Failed to set balance for client %d: %v", clientID, err)
-				}
+			err := e.db.SetBalances(snapshot)
+			if err != nil {
+				log.Fatalf("[Executor] Failed to set balances: %v", err)
 			}
 			e.db.ReleaseAllLocks()
 			// TODO: need to clear write ahead log

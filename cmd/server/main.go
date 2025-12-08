@@ -140,8 +140,9 @@ type ServerData struct {
 func CreateServer(ctx context.Context, selfNode *models.Node, clusterMap models.ClusterNodeMap, dbDir string) (*ServerData, error) {
 
 	dbPath := filepath.Join(dbDir, selfNode.ID+".db")
+	walPath := filepath.Join(dbDir, selfNode.ID+"wal.log")
 	log.Infof("Initializing database at %s", dbPath)
-	db, err := database.CreateDatabase(dbPath)
+	db, err := database.CreateDatabase(dbPath, walPath)
 	if err != nil {
 		return nil, err
 	}

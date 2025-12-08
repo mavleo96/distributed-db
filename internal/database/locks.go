@@ -1,6 +1,8 @@
 package database
 
 import (
+	"encoding/hex"
+	"slices"
 	"sync"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/crypto"
@@ -44,9 +46,17 @@ func (lm *LockManager) AcquireLocks(req *bankpb.TransactionRequest) bool {
 	}
 
 	t := req.Transaction
-	accountIDs := []int64{t.Sender}
-	if t.Receiver != int64(0) {
+	accountIDs := []int64{}
+	locksInMap := utils.Keys(lm.locks)
+	if slices.Contains(locksInMap, t.Sender) {
+		accountIDs = append(accountIDs, t.Sender)
+	}
+	if slices.Contains(locksInMap, t.Receiver) { // This should skip nil receiver
 		accountIDs = append(accountIDs, t.Receiver)
+	}
+	if len(accountIDs) == 0 {
+		log.Fatalf("[AcquireLocks] No account IDs to acquire locks for")
+		return false
 	}
 	for i, id := range accountIDs {
 		lock, ok := lm.locks[id]
@@ -62,7 +72,7 @@ func (lm *LockManager) AcquireLocks(req *bankpb.TransactionRequest) bool {
 		}
 	}
 	lm.activeLocks[hash] = accountIDs
-	log.Infof("[LockManager] Acquired locks for transaction %s: %v", hash, accountIDs)
+	log.Infof("[LockManager] Acquired locks for transaction %s: %v", hex.EncodeToString(hash[:]), accountIDs)
 	return true
 }
 
@@ -75,7 +85,7 @@ func (lm *LockManager) ReleaseLocks(req *bankpb.TransactionRequest) {
 		for _, id := range lm.activeLocks[hash] {
 			lm.locks[id].Unlock()
 		}
-		log.Infof("[LockManager] Released locks for transaction %s: %v", hash, lm.activeLocks[hash])
+		log.Infof("[LockManager] Released locks for transaction %s: %v", hex.EncodeToString(hash[:]), lm.activeLocks[hash])
 		delete(lm.activeLocks, hash)
 	}
 }
