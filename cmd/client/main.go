@@ -192,6 +192,12 @@ interactionLoop:
 		case "reset":
 			performanceMetrics.Reset()
 			clientapp.SendResetCommand(masterNodeMap, initBalance)
+		case "skip":
+			testSetIndex++
+			log.Infof("Skipping test set %d", testSets[testSetIndex].SetNumber)
+			if testSetIndex == int64(len(testSets)) {
+				break interactionLoop
+			}
 		case "exit":
 			break interactionLoop
 		default:
