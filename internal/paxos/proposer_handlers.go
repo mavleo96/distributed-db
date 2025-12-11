@@ -139,6 +139,7 @@ func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *cpb.BallotNum
 		p.executor.GetExecutionTriggerChannel() <- executor.ExecuteRequest{
 			SequenceNum: sequenceNum,
 			ResultCh:    resultCh,
+			Phase:       phase,
 		}
 		<-resultCh
 

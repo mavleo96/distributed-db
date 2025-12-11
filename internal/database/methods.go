@@ -70,15 +70,35 @@ func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[
 
 		// Intercluster: commit
 		if phase == paxospb.PhaseType_PHASE_COMMIT {
+			// Check if transaction is in wal
+			if !d.walIsTransactionInWal(sequenceNum) {
+				d.walUpdateRecordStart(sequenceNum)
+				if senderPresent {
+					sender := senderIDs[sequenceNum]
+					oldValue := balances[sender]
+					newValue := oldValue - amount
+					d.walUpdateRecordWrite(sequenceNum, sender, oldValue, newValue)
+					balances[sender] = newValue
+				}
+				if receiverPresent {
+					receiver := receiverIDs[sequenceNum]
+					oldValue := balances[receiver]
+					newValue := oldValue + amount
+					d.walUpdateRecordWrite(sequenceNum, receiver, oldValue, newValue)
+					balances[receiver] = newValue
+				}
+			}
 			d.walUpdateRecordCommit(sequenceNum)
 		}
 
 		// Intercluster: abort
 		if phase == paxospb.PhaseType_PHASE_ABORT {
-			d.walUpdateRecordAbort(sequenceNum)
-
-			walEntries, _ := d.wal.ReadAll()
-			abortByUndoRedo(balances, walEntries)
+			// Check if transaction is in wal; else not need to abort + undo redo
+			if d.walIsTransactionInWal(sequenceNum) {
+				d.walUpdateRecordAbort(sequenceNum)
+				walEntries, _ := d.wal.ReadAll()
+				abortByUndoRedo(balances, walEntries)
+			}
 		}
 		results[sequenceNum] = true
 	}
@@ -172,4 +192,14 @@ func (d *Database) walUpdateRecordAbort(sequenceNum int64) error {
 		SequenceNum: sequenceNum,
 		Operation:   "abort",
 	})
+}
+
+func (d *Database) walIsTransactionInWal(sequenceNum int64) bool {
+	entries, _ := d.wal.ReadAll()
+	for _, entry := range entries {
+		if entry.SequenceNum == sequenceNum {
+			return true
+		}
+	}
+	return false
 }

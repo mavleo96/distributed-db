@@ -95,26 +95,29 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 	log.Infof("[Acceptor] Committed %s", utils.LoggingString(commitMessage))
 
 	// Trigger execution if not executed
-	if !a.stateLog.IsExecuted(commitMessage.SequenceNum) {
-		resultCh := make(chan int64, 1)
-		a.executor.GetExecutionTriggerChannel() <- executor.ExecuteRequest{
-			SequenceNum: commitMessage.SequenceNum,
-			ResultCh:    resultCh,
-		}
-		<-resultCh
+	go func() {
+		if !a.stateLog.IsExecuted(commitMessage.SequenceNum) {
+			resultCh := make(chan int64, 1)
+			a.executor.GetExecutionTriggerChannel() <- executor.ExecuteRequest{
+				SequenceNum: commitMessage.SequenceNum,
+				ResultCh:    resultCh,
+				Phase:       commitMessage.Phase,
+			}
+			<-resultCh
 
-		// Check if pending count is 0
-		if a.stateLog.GetPendingCount() > 0 {
-			a.phaseManager.Timer.Reset()
-		} else {
-			a.phaseManager.Timer.StopIfRunning()
+			// Check if pending count is 0
+			if a.stateLog.GetPendingCount() > 0 {
+				a.phaseManager.Timer.Reset()
+			} else {
+				a.phaseManager.Timer.StopIfRunning()
+			}
 		}
-	}
 
-	// Try checkpoint handler if sequence number is a multiple of k
-	if commitMessage.SequenceNum%a.config.K == 0 {
-		a.checkpointer.BackupTryCheckpointHandler(commitMessage.SequenceNum)
-	}
+		// Try checkpoint handler if sequence number is a multiple of k
+		if commitMessage.SequenceNum%a.config.K == 0 {
+			a.checkpointer.BackupTryCheckpointHandler(commitMessage.SequenceNum)
+		}
+	}()
 
 	return &emptypb.Empty{}, nil
 }

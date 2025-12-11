@@ -19,27 +19,67 @@ executeLoop:
 		case executeRequest := <-e.executionTriggerCh:
 			log.Infof("[Executor] Received execute request for sequence number %d", executeRequest.SequenceNum)
 
-			// Enqueue execute request
-			e.enqueue(executeRequest.SequenceNum, executeRequest)
-
-			// If request is already executed, send signal to requestor
-			if executeRequest.SequenceNum <= e.stateLog.GetLastCheckpointedSequenceNum() ||
-				e.stateLog.IsExecuted(executeRequest.SequenceNum) {
-				// TODO: this is a debug value to check for race condition
+			// If request is below checkpointed sequence number, respond with -1000
+			if executeRequest.SequenceNum <= e.stateLog.GetLastCheckpointedSequenceNum() {
 				executeRequest.ResultCh <- -1000
+				log.Infof("[Executor] Responding with -1000 for sequence number %d because it is below checkpointed sequence number", executeRequest.SequenceNum)
 				close(executeRequest.ResultCh)
 				continue executeLoop
 			}
 
-			// Try to execute the transaction
+			// If request is below last executed sequence number and not in prepared only sequence number, respond with -1000
+			if executeRequest.SequenceNum <= e.GetLastExecutedSequenceNum() && !e.preparedOnlySequenceNum.Contains(executeRequest.SequenceNum) {
+				executeRequest.ResultCh <- -1000
+				log.Infof("[Executor] Responding with -1000 for sequence number %d because it is below last executed sequence number and not in prepared only sequence number", executeRequest.SequenceNum)
+				close(executeRequest.ResultCh)
+				continue executeLoop
+			}
+
+			// Enqueue execute request
+			e.enqueue(executeRequest.SequenceNum, executeRequest)
+
+			// TODO: need to handle commit / aborts for prepared only sequence numbers
+
+			// Try to clear the queue as much as possible
 			lastExecutedSequenceNum := e.GetLastExecutedSequenceNum()
-			maxSequenceNum := e.stateLog.MaxSequenceNum()
 		tryLoop:
-			for i := lastExecutedSequenceNum + 1; i <= maxSequenceNum; i++ {
-				if !e.stateLog.IsCommitted(i) {
-					log.Infof("[Executor] Sequence number %d is not committed", i)
-					continue executeLoop
+			for i := lastExecutedSequenceNum + 1; ; i++ {
+				// for i := startSequenceNum; i <= maxSequenceNum; i++ {
+				// if !e.stateLog.IsCommitted(i) {
+				// 	log.Infof("[Executor] Sequence number %d is not committed", i)
+				// 	continue executeLoop
+				// }
+
+				// Check if in queue
+				executeRequests := e.dequeue(i)
+				log.Infof("[Executor] Dequeued %d execute requests for sequence number %d", len(executeRequests), i)
+				if len(executeRequests) == 0 {
+					log.Infof("[Executor] No execute requests found for sequence number %d; not committed maybe", i)
+					break tryLoop
 				}
+
+				// Loop through execute requests and find phase type
+				// null < prepare < abort || commit
+				phase := paxospb.PhaseType_PHASE_NULL
+				for _, executeRequest := range executeRequests {
+					if phase == paxospb.PhaseType_PHASE_NULL {
+						phase = executeRequest.Phase
+					} else if phase == paxospb.PhaseType_PHASE_PREPARE &&
+						(executeRequest.Phase == paxospb.PhaseType_PHASE_ABORT || executeRequest.Phase == paxospb.PhaseType_PHASE_COMMIT) {
+						phase = executeRequest.Phase
+					}
+					// debug assert can't go to abort from commit or commit from abort
+					if phase == paxospb.PhaseType_PHASE_ABORT && executeRequest.Phase == paxospb.PhaseType_PHASE_COMMIT {
+						log.Fatalf("[Executor] Can't go to abort from commit for sequence number %d", i)
+						continue tryLoop
+					}
+					if phase == paxospb.PhaseType_PHASE_COMMIT && executeRequest.Phase == paxospb.PhaseType_PHASE_ABORT {
+						log.Fatalf("[Executor] Can't go to commit from abort for sequence number %d", i)
+						continue tryLoop
+					}
+				}
+
+				// Check if already executed
 				if e.stateLog.IsExecuted(i) {
 					log.Fatalf("[Executor] Sequence number %d was executed but state maxexecuted sequence number is %d", i, e.GetLastExecutedSequenceNum())
 					continue tryLoop
@@ -57,13 +97,18 @@ executeLoop:
 					s := map[int64]int64{i: t.Sender}
 					r := map[int64]int64{i: t.Receiver}
 					a := map[int64]int64{i: t.Amount}
-					p := map[int64]paxospb.PhaseType{i: paxospb.PhaseType_PHASE_PREPARE}
+					p := map[int64]paxospb.PhaseType{i: phase}
 					results, err := e.db.UpdateTransaction(s, r, a, p)
 					if err != nil {
 						log.Warn(err)
 					}
 					success = results[i]
-					e.db.ReleaseLocks(request)
+					if phase != paxospb.PhaseType_PHASE_PREPARE {
+						e.db.ReleaseLocks(request)
+					} else {
+						log.Infof("[Executor] adding to prepared only sequence number", i)
+						e.addPreparedOnlySequenceNum(i)
+					}
 					result = utils.BoolToInt64(success)
 				case bankpb.Type_TYPE_NOOP:
 					log.Warnf("[Executor] Sequence number %d is noop", i)
@@ -75,7 +120,6 @@ executeLoop:
 
 				// Add to executed log
 				e.stateLog.SetExecuted(i)
-				// e.dedupTable.UpdateLastResult(request.Sender, request.Timestamp, result)
 				e.dedupTable.AddResult(i, request.Sender, request.Timestamp, result)
 				log.Infof("[Executor] Executed sequence number %d, %s", i, utils.LoggingString(request))
 
@@ -92,8 +136,6 @@ executeLoop:
 				}
 
 				// Dequeue execute requests
-				log.Infof("[Executor] Dequeuing execute requests and sending signals for sequence number %d", i)
-				executeRequests := e.dequeue(i)
 				for _, executeRequest := range executeRequests {
 					executeRequest.ResultCh <- result
 					close(executeRequest.ResultCh)

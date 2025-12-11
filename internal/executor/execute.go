@@ -5,6 +5,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/database"
 	"github.com/mavleo96/2pc-mavleo96/internal/statelog"
+	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 )
 
@@ -15,6 +16,7 @@ type Executor struct {
 	dedupTable              *statelog.DedupTable
 	executeQueue            map[int64][]ExecuteRequest // sequence number -> execute requests
 	lastExecutedSequenceNum int64
+	preparedOnlySequenceNum utils.Set[int64]
 	k                       int64
 
 	// Components
@@ -112,20 +114,22 @@ func (e *Executor) Reset(InitBalance int64) {
 	e.db.Reset(InitBalance)
 	e.executeQueue = make(map[int64][]ExecuteRequest)
 	e.lastExecutedSequenceNum = 0
+	e.preparedOnlySequenceNum = utils.NewSet[int64]()
 }
 
 // CreateExecutor is used to create a new executor
 func CreateExecutor(stateLog *statelog.StateLog, dedupTable *statelog.DedupTable, k int64, db *database.Database) *Executor {
 	checkpointStore := createCheckpointStore()
 	return &Executor{
-		mutex:               sync.RWMutex{},
-		stateLog:            stateLog,
-		dedupTable:          dedupTable,
-		executeQueue:        make(map[int64][]ExecuteRequest),
-		k:                   k,
-		checkpointStore:     checkpointStore,
-		db:                  db,
-		executionTriggerCh:  make(chan ExecuteRequest, 100),
-		installCheckpointCh: make(chan CheckpointInstallRequest, 100),
+		mutex:                   sync.RWMutex{},
+		stateLog:                stateLog,
+		dedupTable:              dedupTable,
+		executeQueue:            make(map[int64][]ExecuteRequest),
+		preparedOnlySequenceNum: utils.NewSet[int64](),
+		k:                       k,
+		checkpointStore:         checkpointStore,
+		db:                      db,
+		executionTriggerCh:      make(chan ExecuteRequest, 100),
+		installCheckpointCh:     make(chan CheckpointInstallRequest, 100),
 	}
 }

@@ -63,12 +63,10 @@ func (s *StateLog) AssignSequenceNumberAndCreateRecord(ballotNumber *cpb.BallotN
 }
 
 // CreateRecordIfNotExists creates a new log record if not found
-// func (s *StateLog) CreateRecordIfNotExists(ballotNumber *pb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest, phase paxospb.PhaseType) {
 func (s *StateLog) CreateRecordIfNotExists(ballotNumber *cpb.BallotNumber, sequenceNum int64, request *bankpb.TransactionRequest, phase paxospb.PhaseType) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if _, exists := s.log[sequenceNum]; !exists {
-		// s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request, phase)
 		s.log[sequenceNum] = createLogRecord(ballotNumber, sequenceNum, request, phase)
 	}
 	// if ballotNumberIsHigher(s.log[sequenceNum].b, ballotNumber) {
@@ -284,7 +282,7 @@ func (s *StateLog) GetLogString(sequenceNum int64) string {
 		return fmt.Sprintf("s: %d, status: X", sequenceNum)
 	}
 	status := statusString(record)
-	return fmt.Sprintf("s: %d, status: %s, ballot number: %s, request: %s", sequenceNum, status, utils.LoggingString(record.b), utils.LoggingString(record.request))
+	return fmt.Sprintf("s: %d, status: %s, ballot number: %s, phase: %s, request: %s", sequenceNum, status, utils.LoggingString(record.b), record.phase.String(), utils.LoggingString(record.request))
 }
 
 // Reset resets the state log

@@ -1,9 +1,12 @@
 package executor
 
+import paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
+
 // ExecuteRequest is a request to execute a transaction
 type ExecuteRequest struct {
 	SequenceNum int64
 	ResultCh    chan<- int64
+	Phase       paxospb.PhaseType
 }
 
 // CheckpointInstallRequest is a request to install a checkpoint
@@ -31,4 +34,18 @@ func (e *Executor) dequeue(sequenceNum int64) []ExecuteRequest {
 	executeRequests := e.executeQueue[sequenceNum]
 	delete(e.executeQueue, sequenceNum)
 	return executeRequests
+}
+
+// addPreparedOnlySequenceNum is used to add a sequence number to the prepared only set
+func (e *Executor) addPreparedOnlySequenceNum(sequenceNum int64) {
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+	e.preparedOnlySequenceNum.Add(sequenceNum)
+}
+
+// removePreparedOnlySequenceNum is used to remove a sequence number from the prepared only set
+func (e *Executor) removePreparedOnlySequenceNum(sequenceNum int64) {
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+	e.preparedOnlySequenceNum.Remove(sequenceNum)
 }
