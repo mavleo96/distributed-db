@@ -5,6 +5,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
+	log "github.com/sirupsen/logrus"
 )
 
 // PeerClusterTracker tracks the leader of each cluster
@@ -43,6 +44,7 @@ func (c *PeerClusterTracker) Reset() {
 	for clusterID := range c.leaderMap {
 		c.leaderMap[clusterID] = utils.Min(utils.Keys(c.peerClusters[clusterID]))
 	}
+	log.Infof("[PeerClusterTracker] Reset leader map: %v", c.leaderMap)
 }
 
 // CreatePeerClusterTracker creates a new peer cluster tracker
@@ -52,6 +54,7 @@ func CreatePeerClusterTracker(peerClusters models.ClusterNodeMap) *PeerClusterTr
 	for clusterID, nodes := range peerClusters {
 		leaderMap[clusterID] = utils.Min(utils.Keys(nodes))
 	}
+	log.Infof("[PeerClusterTracker] Created leader map: %v", leaderMap)
 	return &PeerClusterTracker{
 		leaderMap:    leaderMap,
 		peerClusters: peerClusters,

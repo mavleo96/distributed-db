@@ -11,8 +11,11 @@ import (
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	twopcpb "github.com/mavleo96/2pc-mavleo96/pb/twopc"
 	log "github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
+// InitiateCommitPhaseRequest initiates the commit phase request
 func (s *TwoPCServer) InitiateCommitPhaseRequest(ctx context.Context, req *bankpb.TransactionRequest, resp twopcpb.ResponseType, clusterID string) (bool, error) {
 	reqMessage := &twopcpb.TwoPCCommitMessage{
 		Transaction: req.Transaction,
@@ -42,9 +45,9 @@ func (s *TwoPCServer) InitiateCommitPhaseRequest(ctx context.Context, req *bankp
 		return false, errors.New("channel closed")
 	}
 	return true, nil
-	// }
 }
 
+// RetryCommitPhaseRequest retries the commit phase request
 func (s *TwoPCServer) RetryCommitPhaseRequest(ctx context.Context, req *twopcpb.TwoPCCommitMessage, clusterID string) error {
 retryLoop:
 	for attempt := 1; attempt <= twoPCMaxRetries; attempt++ {
@@ -99,7 +102,14 @@ retryLoop:
 	return errors.New("max retries reached")
 }
 
+// CommitPhaseRequest handles the commit phase request
 func (s *TwoPCServer) CommitPhaseRequest(ctx context.Context, req *twopcpb.TwoPCCommitMessage) (*twopcpb.TwoPCAckMessage, error) {
+	// Check if self is the leader
+	if !s.paxosServer.IsLeader() {
+		log.Warnf("[TwoPCCommitPhaseRequest] Node %s is not leader", s.id)
+		return nil, status.Errorf(codes.Unavailable, "not leader")
+	}
+
 	log.Infof("[TwoPCCommitPhaseRequest] Handling commit request: %s", utils.LoggingString(req.Message))
 	var err error
 	if req.Response == twopcpb.ResponseType_RESP_COMMIT {

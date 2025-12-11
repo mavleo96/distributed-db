@@ -24,7 +24,25 @@ func (s *BankServer) IntraClusterRequestHandler(req *bankpb.TransactionRequest) 
 func (s *BankServer) InterClusterRequestHandler(req *bankpb.TransactionRequest) error {
 	log.Infof("[InterClusterRequestHandler] Handling inter-cluster request: %s", utils.LoggingString(req.Transaction))
 
-	receiverClusterID := s.shardMap[req.Transaction.Receiver]
+	// Validation checks:
+	// 1. Acquire locks for the request
+	if !s.DB.AcquireLocks(req) {
+		return errors.New("locks not acquired")
+	}
+	// 2. Check balance
+	balances, err := s.DB.GetBalances([]int64{req.Transaction.Sender})
+	if err != nil {
+		s.DB.ReleaseLocks(req)
+		return err
+	}
+	// 3. If low balance, initiate intracluster request
+	if balances[req.Transaction.Sender] < req.Transaction.Amount {
+		return s.IntraClusterRequestHandler(req)
+	}
+	// Checks passed; initiate transaction
+
+	// Initiate 2PC protocol
+	receiverClusterID := s.GetClusterID(req.Transaction.Receiver)
 	responseCh := make(chan twopcpb.ResponseType, 1)
 	go func() {
 		resp, err := s.TwoPCServer.InitiatePreparePhaseRequest(s.PaxosServer.GetProposerCtx(), req, receiverClusterID)
@@ -37,11 +55,13 @@ func (s *BankServer) InterClusterRequestHandler(req *bankpb.TransactionRequest) 
 		close(responseCh)
 	}()
 
-	err := s.PaxosServer.HandleTransactionRequest(req, paxospb.PhaseType_PHASE_PREPARE)
+	// Handle transaction request for prepare phase
+	err = s.PaxosServer.HandleTransactionRequest(req, paxospb.PhaseType_PHASE_PREPARE)
 	if err != nil {
 		return err
 	}
 
+	// Wait for prepare phase response
 	var commitPhaseType paxospb.PhaseType
 	prepareResp := <-responseCh
 	switch prepareResp {
@@ -55,6 +75,7 @@ func (s *BankServer) InterClusterRequestHandler(req *bankpb.TransactionRequest) 
 		go s.TwoPCServer.InitiateCommitPhaseRequest(s.PaxosServer.GetProposerCtx(), req, twopcpb.ResponseType_RESP_ABORT, receiverClusterID)
 	}
 
+	// Handle transaction request for commit phase
 	err = s.PaxosServer.HandleTransactionRequest(req, commitPhaseType)
 	if err != nil {
 		return err
@@ -71,9 +92,8 @@ func (s *BankServer) ReadRequestHandler(req *bankpb.TransactionRequest) (int64, 
 	}
 
 	// Get balance and release locks
-	balance, err := s.PaxosServer.GetExecutor().GetBalance(req.Transaction.Sender)
-	s.PaxosServer.GetExecutor().ReleaseLocks(req)
-
+	balance, err := s.DB.GetBalance(req.Transaction.Sender)
+	s.DB.ReleaseLocks(req)
 	if err != nil {
 		return -1, err
 	}

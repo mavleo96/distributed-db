@@ -12,12 +12,15 @@ import (
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	twopcpb "github.com/mavleo96/2pc-mavleo96/pb/twopc"
 	log "github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const twoPCTimeout = 200 * time.Millisecond
 const twoPCRetryTimeout = 50 * time.Millisecond
 const twoPCMaxRetries = 3
 
+// InitiatePreparePhaseRequest initiates the prepare phase request
 func (s *TwoPCServer) InitiatePreparePhaseRequest(ctx context.Context, req *bankpb.TransactionRequest, clusterID string) (twopcpb.ResponseType, error) {
 	reqMessage := &twopcpb.TwoPCPrepareMessage{
 		Transaction: req.Transaction,
@@ -98,14 +101,20 @@ retryLoop:
 	return twopcpb.ResponseType_RESP_NULL, errors.New("max retries reached")
 }
 
+// PreparePhaseRequest handles the prepare phase request
 func (s *TwoPCServer) PreparePhaseRequest(ctx context.Context, req *twopcpb.TwoPCPrepareMessage) (*twopcpb.TwoPCPrepareResponse, error) {
+	// Check if self is the leader
+	if !s.paxosServer.IsLeader() {
+		log.Warnf("[TwoPCPreparePhaseRequest] Node %s is not leader", s.id)
+		return nil, status.Errorf(codes.Unavailable, "not leader")
+	}
+
+	// Intiate paxos for prepare phase
 	log.Infof("[TwoPCPreparePhaseRequest] Handling prepare request: %s", utils.LoggingString(req.Message))
 	err := s.paxosServer.HandleTransactionRequest(req.Message, paxospb.PhaseType_PHASE_PREPARE)
-	var response twopcpb.ResponseType
+	response := twopcpb.ResponseType_RESP_PREPARED
 	if err != nil {
 		response = twopcpb.ResponseType_RESP_ABORT
-	} else {
-		response = twopcpb.ResponseType_RESP_PREPARED
 	}
 
 	return &twopcpb.TwoPCPrepareResponse{

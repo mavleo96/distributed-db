@@ -46,6 +46,15 @@ func (d *Database) GetBalances(accountIDs []int64) (map[int64]int64, error) {
 	return balances, err
 }
 
+// GetBalance gets the balance of the given account.
+func (d *Database) GetBalance(accountID int64) (int64, error) {
+	balances, err := d.GetBalances([]int64{accountID})
+	if err != nil {
+		return -1, err
+	}
+	return balances[accountID], nil
+}
+
 // SetBalances sets the balances of the given accounts.
 func (d *Database) SetBalances(balances map[int64]int64) error {
 	return d.db.Update(func(tx *bbolt.Tx) error {

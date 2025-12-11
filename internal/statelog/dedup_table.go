@@ -17,7 +17,7 @@ func (d *DedupTable) GetResult(sender int64, timestamp int64) (int64, bool) {
 			return record[2], true
 		}
 	}
-	return -1, false
+	return -1000, false // This value is to detect bugs in the code
 }
 
 // AddResult adds a result for a sender and timestamp

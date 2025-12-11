@@ -92,17 +92,15 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 	var err error
 	switch req.Transaction.Type {
 	case bankpb.Type_TYPE_READ:
-		// err = s.ReadRequestHandler(req)
 		balance, err := s.ReadRequestHandler(req)
 		if err != nil {
 			return EmptyTransactionResponse, status.Error(codes.FailedPrecondition, err.Error())
 		}
-		result = balance
 		response := &bankpb.TransactionResponse{
 			B:         currentBallotNumber,
 			Timestamp: req.Timestamp,
 			Sender:    req.Sender,
-			Result:    result,
+			Result:    balance,
 		}
 		s.logger.AddSentTransactionResponse(response)
 		return response, nil
@@ -121,6 +119,7 @@ func (s *BankServer) TransferRequest(ctx context.Context, req *bankpb.Transactio
 	}
 
 	// Create transaction response from dedup table
+	// TODO: result can be -1000 if there is a bug in the code
 	result, _ = s.PaxosServer.GetDedupTable().GetResult(req.Sender, req.Timestamp)
 	response := &bankpb.TransactionResponse{
 		B:         currentBallotNumber,

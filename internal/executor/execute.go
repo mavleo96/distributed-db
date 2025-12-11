@@ -67,11 +67,7 @@ func (e *Executor) GetBalances(clientIDs []int64) (map[int64]int64, error) {
 
 // GetBalance returns the balance for a given client ID
 func (e *Executor) GetBalance(clientID int64) (int64, error) {
-	balances, err := e.GetBalances([]int64{clientID})
-	if err != nil {
-		return 0, err
-	}
-	return balances[clientID], nil
+	return e.db.GetBalance(clientID)
 }
 
 // GetDBState returns the database state

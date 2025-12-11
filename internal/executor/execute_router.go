@@ -55,13 +55,15 @@ executeLoop:
 				if err != nil {
 					log.Warn(err)
 				}
-				success := results[seq]
+				log.Infof("[Executor] Updated transaction for sequence number %d, phase %s, results: %v", seq, phase.String(), results)
 				e.db.ReleaseLocks(request)
 				e.removePreparedOnlySequenceNum(seq)
 
+				// Set executed in state log and add result to dedup table
 				e.stateLog.SetExecuted(seq, phase)
+				e.dedupTable.AddResult(seq, request.Sender, request.Timestamp, results[seq])
 
-				result := utils.BoolToInt64(success)
+				result := results[seq]
 				executeRequest.ResultCh <- result
 				close(executeRequest.ResultCh)
 				continue executeLoop
@@ -113,7 +115,6 @@ executeLoop:
 				var result int64
 				switch request.Transaction.Type {
 				case bankpb.Type_TYPE_SEND:
-					var success bool
 					t := request.Transaction
 
 					s := map[int64]int64{i: t.Sender}
@@ -124,7 +125,6 @@ executeLoop:
 					if err != nil {
 						log.Warn(err)
 					}
-					success = results[i]
 					if phase != paxospb.PhaseType_PHASE_PREPARE {
 						e.db.ReleaseLocks(request)
 						e.removePreparedOnlySequenceNum(i)
@@ -132,7 +132,7 @@ executeLoop:
 						log.Infof("[Executor] adding prepared only sequence number %d", i)
 						e.addPreparedOnlySequenceNum(i)
 					}
-					result = utils.BoolToInt64(success)
+					result = results[i]
 				case bankpb.Type_TYPE_NOOP:
 					log.Warnf("[Executor] Sequence number %d is noop", i)
 					result = 0
@@ -145,7 +145,11 @@ executeLoop:
 				for _, p := range phases {
 					e.stateLog.SetExecuted(i, p)
 				}
-				e.dedupTable.AddResult(i, request.Sender, request.Timestamp, result)
+				// Don't update result if only prepare phase
+				if phase != paxospb.PhaseType_PHASE_PREPARE {
+					log.Infof("[Executor] Adding result to dedup table for sequence number %d, sender %d, timestamp %d, result %d", i, request.Sender, request.Timestamp, result)
+					e.dedupTable.AddResult(i, request.Sender, request.Timestamp, result)
+				}
 				log.Infof("[Executor] Executed sequence number %d, %s", i, utils.LoggingString(request))
 
 				e.SetLastExecutedSequenceNum(i)

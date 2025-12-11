@@ -5,12 +5,13 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
+	log "github.com/sirupsen/logrus"
 	"go.etcd.io/bbolt"
 )
 
 // UpdateTransaction processes a transaction by updating the balances of the sender and receiver.
 // It returns true if the transaction was successful, or false if the sender had insufficient funds.
-func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[int64]int64, amounts map[int64]int64, phases map[int64]paxospb.PhaseType) (map[int64]bool, error) {
+func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[int64]int64, amounts map[int64]int64, phases map[int64]paxospb.PhaseType) (map[int64]int64, error) {
 	// Get the balances of the sender and receiver
 	accountIDs := utils.NewSet[int64]()
 	accountIDsInDB, _ := d.GetAccountIDs()
@@ -29,7 +30,7 @@ func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[
 		return nil, err
 	}
 
-	results := make(map[int64]bool)
+	results := make(map[int64]int64)
 
 	// Make updates to the balances; write to WAL
 	for sequenceNum := range amounts {
@@ -37,8 +38,12 @@ func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[
 		amount := amounts[sequenceNum]
 		senderPresent := slices.Contains(accountIDsInDB, senderIDs[sequenceNum])
 		receiverPresent := slices.Contains(accountIDsInDB, receiverIDs[sequenceNum])
-		if senderPresent && balances[senderIDs[sequenceNum]] < amount {
-			results[sequenceNum] = false
+
+		// Low balance: fail
+		if !d.walIsTransactionInWal(sequenceNum) && senderPresent && balances[senderIDs[sequenceNum]] < amount {
+			d.walUpdateRecordStart(sequenceNum)
+			d.walUpdateRecordCommit(sequenceNum)
+			results[sequenceNum] = 0
 			continue
 		}
 
@@ -46,6 +51,8 @@ func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[
 		if phase == paxospb.PhaseType_PHASE_NULL {
 			balances[senderIDs[sequenceNum]] = balances[senderIDs[sequenceNum]] - amount
 			balances[receiverIDs[sequenceNum]] = balances[receiverIDs[sequenceNum]] + amount
+			results[sequenceNum] = 1
+			continue
 		}
 
 		// Intercluster: write to WAL
@@ -66,6 +73,8 @@ func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[
 				d.walUpdateRecordWrite(sequenceNum, receiver, oldValue, newValue)
 				balances[receiver] = newValue
 			}
+			results[sequenceNum] = -1000 // This value is to detect bugs in the code
+			continue
 		}
 
 		// Intercluster: commit
@@ -89,6 +98,8 @@ func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[
 				}
 			}
 			d.walUpdateRecordCommit(sequenceNum)
+			results[sequenceNum] = 1
+			continue
 		}
 
 		// Intercluster: abort
@@ -99,8 +110,10 @@ func (d *Database) UpdateTransaction(senderIDs map[int64]int64, receiverIDs map[
 				walEntries, _ := d.wal.ReadAll()
 				abortByUndoRedo(balances, walEntries)
 			}
+			results[sequenceNum] = -1
+			continue
 		}
-		results[sequenceNum] = true
+		log.Fatalf("[UpdateTransaction] Unknown phase: %s", phase.String())
 	}
 
 	// Update balances in database

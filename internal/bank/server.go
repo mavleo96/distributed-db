@@ -15,7 +15,7 @@ import (
 // BankServer is the server for the bank node
 type BankServer struct {
 	*models.Node
-	mu                sync.Mutex
+	mu                sync.RWMutex
 	reshardInProgress bool
 	shardMap          map[int64]string // accountID -> clusterID
 	DB                *database.Database
@@ -36,6 +36,15 @@ type BankServer struct {
 	// UnimplementedBankNodeServer is the server interface for the BankNode service
 	bankpb.UnimplementedBankNodeServer
 }
+
+// GetClusterID returns the cluster ID for a given account ID
+func (s *BankServer) GetClusterID(accountID int64) string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.shardMap[accountID]
+}
+
+// Serve Management Functions
 
 // SetServerCtx sets the server context
 func (s *BankServer) SetServerCtx(ctx context.Context) {
@@ -80,7 +89,7 @@ func NewBankServer(selfNode *models.Node, clusterMap models.ClusterNodeMap, bank
 
 	return &BankServer{
 		Node:              selfNode,
-		mu:                sync.Mutex{},
+		mu:                sync.RWMutex{},
 		reshardInProgress: false,
 		shardMap:          make(map[int64]string),
 		DB:                bankDB,
