@@ -183,7 +183,6 @@ func (s *PaxosServer) CatchupRequest(ctx context.Context, req *paxospb.CatchupRe
 
 	// Get sequence numbers and checkpoint
 	log.Infof("[CatchupRequest] Received catch up request from %s for seq > %d", req.NodeID, req.SequenceNum)
-	maxSequenceNum := s.stateLog.MaxSequenceNum()
 	minSequenceNum := req.SequenceNum
 	var paxosCheckpoint *paxospb.Checkpoint
 	if minSequenceNum < s.stateLog.GetLastCheckpointedSequenceNum() {
@@ -196,16 +195,10 @@ func (s *PaxosServer) CatchupRequest(ctx context.Context, req *paxospb.CatchupRe
 		}
 	}
 
-	// Aggregate committed records
 	catchupLog := []*paxospb.CommitMessage{}
-	for sequenceNum := minSequenceNum + 1; sequenceNum <= maxSequenceNum; sequenceNum++ {
-		if !s.stateLog.IsCommitted(sequenceNum) {
+	for _, commitMessage := range s.stateLog.GetCommittedLog() {
+		if commitMessage.SequenceNum <= minSequenceNum {
 			continue
-		}
-		commitMessage := &paxospb.CommitMessage{
-			B:           currentBallotNumber,
-			SequenceNum: sequenceNum,
-			Message:     s.stateLog.GetRequest(sequenceNum),
 		}
 		catchupLog = append(catchupLog, commitMessage)
 	}

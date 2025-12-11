@@ -48,12 +48,14 @@ func aggregateAckMessages(newBallotNumber *cpb.BallotNumber, ackMessages []*paxo
 		if msg, exists := acceptedMessagesMap[sequenceNum]; exists {
 			sortedAcceptMessages[idx] = &paxospb.AcceptMessage{
 				B:           newBallotNumber,
+				Phase:       msg.Phase,
 				SequenceNum: sequenceNum,
 				Message:     msg.Message,
 			}
 		} else {
 			sortedAcceptMessages[idx] = &paxospb.AcceptMessage{
 				B:           newBallotNumber,
+				Phase:       paxospb.PhaseType_PHASE_NULL,
 				SequenceNum: sequenceNum,
 				Message:     NoOperationRequest,
 			}

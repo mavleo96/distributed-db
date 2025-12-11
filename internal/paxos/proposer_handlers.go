@@ -32,7 +32,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest, phas
 	}
 
 	// Release locks for the request if already executed
-	if p.stateLog.IsExecuted(sequenceNum) {
+	if p.stateLog.IsExecuted(sequenceNum, phase) {
 		p.executor.ReleaseLocks(req)
 		log.Infof("[Proposer] Locks: Released locks for request since it is already executed %s", utils.LoggingString(req))
 	}
@@ -48,7 +48,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest, phas
 	}
 
 	// Run accept phase and set accepted flag
-	if !p.stateLog.IsCommitted(sequenceNum) {
+	if !p.stateLog.IsCommitted(sequenceNum, phase) {
 		acceptedCh := make(chan error, 1)
 		go func() {
 			accepted, err := p.RunAcceptPhase(sequenceNum, currentBallotNumber, p.stateLog.GetRequest(sequenceNum), phase)
@@ -92,7 +92,7 @@ func (p *Proposer) HandleTransactionRequest(req *bankpb.TransactionRequest, phas
 // RunAcceptPhase sends an accept request to all peers and returns the response from each peer
 func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *cpb.BallotNumber, req *bankpb.TransactionRequest, phase paxospb.PhaseType) (bool, error) {
 	// Set accepted flag and create accept message
-	p.stateLog.SetAccepted(sequenceNum)
+	p.stateLog.SetAccepted(sequenceNum, phase)
 	acceptMessage := &paxospb.AcceptMessage{
 		B:           ballotNumber,
 		SequenceNum: sequenceNum,
@@ -122,7 +122,7 @@ func (p *Proposer) RunAcceptPhase(sequenceNum int64, ballotNumber *cpb.BallotNum
 // RunCommitPhase commits the transaction request
 func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *cpb.BallotNumber, req *bankpb.TransactionRequest, phase paxospb.PhaseType) error {
 	// Set committed flag and create commit message
-	p.stateLog.SetCommitted(sequenceNum)
+	p.stateLog.SetCommitted(sequenceNum, phase)
 	commitMessage := &paxospb.CommitMessage{
 		B:           ballotNumber,
 		SequenceNum: sequenceNum,
@@ -134,7 +134,7 @@ func (p *Proposer) RunCommitPhase(sequenceNum int64, ballotNumber *cpb.BallotNum
 	go p.BroadcastCommitMessage(commitMessage)
 
 	// If not executed, trigger execution
-	if !p.stateLog.IsExecuted(sequenceNum) {
+	if !p.stateLog.IsExecuted(sequenceNum, phase) {
 		resultCh := make(chan int64, 1)
 		p.executor.GetExecutionTriggerChannel() <- executor.ExecuteRequest{
 			SequenceNum: sequenceNum,
@@ -169,7 +169,7 @@ func (p *Proposer) RunNewViewPhase(ballotNumber *cpb.BallotNumber, checkpointedS
 	go p.SendNewViewMessage(newViewMessage, responseCh)
 
 	// Wait for responses and check if quorum of accepts is reached
-	acceptedCountMap := make(map[int64]int64, 100)
+	acceptedCountMap := make(map[int]int64, 100) // accept message index -> accepted count
 	for {
 		// Accept messages are processed until context is cancelled or response channel is closed
 		select {
@@ -181,11 +181,22 @@ func (p *Proposer) RunNewViewPhase(ballotNumber *cpb.BallotNumber, checkpointedS
 				log.Infof("[RunNewViewPhase] New view phase completed for ballot number %s", utils.LoggingString(ballotNumber))
 				return
 			}
-			sequenceNum := acceptedMessage.SequenceNum
-			acceptedCountMap[sequenceNum]++
-			if acceptedCountMap[sequenceNum] == p.config.F {
-				go p.RunCommitPhase(sequenceNum, ballotNumber, acceptedMessage.Message, acceptedMessage.Phase)
+			idx := getIdxFromAcceptMessage(acceptedMessage.SequenceNum, acceptedMessage.Phase, acceptMessages)
+			acceptedCountMap[idx]++
+			if acceptedCountMap[idx] == p.config.F {
+				log.Infof("[RunNewViewPhase] Running commit phase for sequence number %d, phase %s", acceptedMessage.SequenceNum, acceptedMessage.Phase.String())
+				go p.RunCommitPhase(acceptedMessage.SequenceNum, ballotNumber, acceptedMessage.Message, acceptedMessage.Phase)
 			}
 		}
 	}
+}
+
+func getIdxFromAcceptMessage(sequenceNum int64, phase paxospb.PhaseType, acceptLog []*paxospb.AcceptMessage) int {
+	for i, acceptMessage := range acceptLog {
+		if acceptMessage.SequenceNum == sequenceNum && acceptMessage.Phase == phase {
+			return i
+		}
+	}
+	log.Fatalf("[getIdxFromAcceptMessage] Accept message for sequence number %d, phase %s not found in accept log", sequenceNum, phase.String())
+	return -1
 }

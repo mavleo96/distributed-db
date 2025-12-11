@@ -94,7 +94,8 @@ func (s *BankServer) ForwardToLeaderHandler(req *bankpb.TransactionRequest, curr
 	// If request is already accepted in current ballot number, return empty transaction response
 	sequenceNum := s.PaxosServer.GetStateLog().GetSequenceNumber(req)
 	ballotNumber := s.PaxosServer.GetStateLog().GetBallotNumber(sequenceNum)
-	if s.PaxosServer.GetStateLog().IsAccepted(sequenceNum) && utils.CompareBallotNumbers(ballotNumber, currentBallotNumber) == 0 {
+	// if s.PaxosServer.GetStateLog().IsAccepted(sequenceNum) && utils.CompareBallotNumbers(ballotNumber, currentBallotNumber) == 0 {
+	if s.PaxosServer.GetStateLog().Exists(sequenceNum) && utils.CompareBallotNumbers(ballotNumber, currentBallotNumber) == 0 {
 		log.Warnf("[ForwardToLeaderHandler] Request %s already accepted", utils.LoggingString(req))
 		return status.Errorf(codes.Aborted, "not leader; already accepted")
 	}

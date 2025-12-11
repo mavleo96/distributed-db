@@ -5,6 +5,7 @@ import (
 
 	"github.com/mavleo96/2pc-mavleo96/internal/executor"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
+	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -34,7 +35,7 @@ func (a *Acceptor) AcceptRequestHandler(acceptMessage *paxospb.AcceptMessage) (*
 
 	// Acquire locks for the request if not executed
 	req := acceptMessage.Message.Transaction
-	if req.Type != bankpb.Type_TYPE_NOOP && !a.stateLog.IsExecuted(acceptMessage.SequenceNum) {
+	if req.Type != bankpb.Type_TYPE_NOOP && !a.stateLog.IsExecuted(acceptMessage.SequenceNum, acceptMessage.Phase) {
 		if !a.executor.AcquireLocks(acceptMessage.Message) {
 			log.Warnf("[Acceptor] Locks: Failed to acquire locks for request %s", utils.LoggingString(acceptMessage.Message))
 			return nil, errors.New("locks not acquired")
@@ -45,12 +46,13 @@ func (a *Acceptor) AcceptRequestHandler(acceptMessage *paxospb.AcceptMessage) (*
 	}
 
 	// Update record state
-	a.stateLog.SetAccepted(acceptMessage.SequenceNum)
+	a.stateLog.SetAccepted(acceptMessage.SequenceNum, acceptMessage.Phase)
 	log.Infof("[Acceptor] Accepted %s", utils.LoggingString(acceptMessage))
 
 	return &paxospb.AcceptedMessage{
 		B:           acceptMessage.B,
 		SequenceNum: acceptMessage.SequenceNum,
+		Phase:       acceptMessage.Phase,
 		Message:     acceptMessage.Message,
 		NodeID:      a.id,
 	}, nil
@@ -80,7 +82,7 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 
 	// Acquire locks for the request if not executed
 	req := commitMessage.Message.Transaction
-	if req.Type != bankpb.Type_TYPE_NOOP && !a.stateLog.IsExecuted(commitMessage.SequenceNum) {
+	if req.Type != bankpb.Type_TYPE_NOOP && !a.stateLog.IsExecuted(commitMessage.SequenceNum, commitMessage.Phase) {
 		if !a.executor.AcquireLocks(commitMessage.Message) {
 			log.Warnf("[Acceptor] Locks: Failed to acquire locks for request %s", utils.LoggingString(commitMessage.Message))
 			return nil, errors.New("locks not acquired")
@@ -91,12 +93,12 @@ func (a *Acceptor) CommitRequestHandler(commitMessage *paxospb.CommitMessage) (*
 	}
 
 	// Update record state
-	a.stateLog.SetCommitted(commitMessage.SequenceNum)
+	a.stateLog.SetCommitted(commitMessage.SequenceNum, commitMessage.Phase)
 	log.Infof("[Acceptor] Committed %s", utils.LoggingString(commitMessage))
 
 	// Trigger execution if not executed
 	go func() {
-		if !a.stateLog.IsExecuted(commitMessage.SequenceNum) {
+		if !a.stateLog.IsExecuted(commitMessage.SequenceNum, commitMessage.Phase) {
 			resultCh := make(chan int64, 1)
 			a.executor.GetExecutionTriggerChannel() <- executor.ExecuteRequest{
 				SequenceNum: commitMessage.SequenceNum,

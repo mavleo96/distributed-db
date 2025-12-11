@@ -2,6 +2,7 @@ package executor
 
 import (
 	"context"
+	"slices"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
@@ -35,6 +36,37 @@ executeLoop:
 				continue executeLoop
 			}
 
+			if executeRequest.SequenceNum <= e.GetLastExecutedSequenceNum() && e.preparedOnlySequenceNum.Contains(executeRequest.SequenceNum) {
+				log.Infof("[Executor] Sequence number %d is in prepared only sequence number", executeRequest.SequenceNum)
+				seq := executeRequest.SequenceNum
+				phase := executeRequest.Phase
+				if phase != paxospb.PhaseType_PHASE_COMMIT && phase != paxospb.PhaseType_PHASE_ABORT {
+					log.Fatalf("[Executor] Sequence number %d has phase %s but must be commit or abort", seq, phase.String())
+					continue executeLoop
+				}
+
+				request := e.stateLog.GetRequest(seq)
+				t := request.Transaction
+				s := map[int64]int64{seq: t.Sender}
+				r := map[int64]int64{seq: t.Receiver}
+				a := map[int64]int64{seq: t.Amount}
+				p := map[int64]paxospb.PhaseType{seq: phase}
+				results, err := e.db.UpdateTransaction(s, r, a, p)
+				if err != nil {
+					log.Warn(err)
+				}
+				success := results[seq]
+				e.db.ReleaseLocks(request)
+				e.removePreparedOnlySequenceNum(seq)
+
+				e.stateLog.SetExecuted(seq, phase)
+
+				result := utils.BoolToInt64(success)
+				executeRequest.ResultCh <- result
+				close(executeRequest.ResultCh)
+				continue executeLoop
+			}
+
 			// Enqueue execute request
 			e.enqueue(executeRequest.SequenceNum, executeRequest)
 
@@ -58,29 +90,20 @@ executeLoop:
 					break tryLoop
 				}
 
-				// Loop through execute requests and find phase type
-				// null < prepare < abort || commit
-				phase := paxospb.PhaseType_PHASE_NULL
+				phaseSet := utils.NewSet[paxospb.PhaseType]()
 				for _, executeRequest := range executeRequests {
-					if phase == paxospb.PhaseType_PHASE_NULL {
-						phase = executeRequest.Phase
-					} else if phase == paxospb.PhaseType_PHASE_PREPARE &&
-						(executeRequest.Phase == paxospb.PhaseType_PHASE_ABORT || executeRequest.Phase == paxospb.PhaseType_PHASE_COMMIT) {
-						phase = executeRequest.Phase
-					}
-					// debug assert can't go to abort from commit or commit from abort
-					if phase == paxospb.PhaseType_PHASE_ABORT && executeRequest.Phase == paxospb.PhaseType_PHASE_COMMIT {
-						log.Fatalf("[Executor] Can't go to abort from commit for sequence number %d", i)
-						continue tryLoop
-					}
-					if phase == paxospb.PhaseType_PHASE_COMMIT && executeRequest.Phase == paxospb.PhaseType_PHASE_ABORT {
-						log.Fatalf("[Executor] Can't go to commit from abort for sequence number %d", i)
-						continue tryLoop
-					}
+					phaseSet.Add(executeRequest.Phase)
 				}
+				phases := phaseSet.Elements()
+				slices.Sort(phases)
+				if len(phases) > 1 && phases[0] != paxospb.PhaseType_PHASE_PREPARE {
+					log.Fatalf("[Executor] Sequence number %d has phases %v but first phase must be prepare", i, phases)
+					continue tryLoop
+				}
+				phase := utils.LastElement(phases)
 
 				// Check if already executed
-				if e.stateLog.IsExecuted(i) {
+				if e.stateLog.IsExecuted(i, phase) {
 					log.Fatalf("[Executor] Sequence number %d was executed but state maxexecuted sequence number is %d", i, e.GetLastExecutedSequenceNum())
 					continue tryLoop
 				}
@@ -88,12 +111,11 @@ executeLoop:
 				// Execute transaction
 				request := e.stateLog.GetRequest(i)
 				var result int64
-				// var err error
 				switch request.Transaction.Type {
 				case bankpb.Type_TYPE_SEND:
 					var success bool
 					t := request.Transaction
-					// TODO: need to pass phase correctly and release locks correctly
+
 					s := map[int64]int64{i: t.Sender}
 					r := map[int64]int64{i: t.Receiver}
 					a := map[int64]int64{i: t.Amount}
@@ -105,8 +127,9 @@ executeLoop:
 					success = results[i]
 					if phase != paxospb.PhaseType_PHASE_PREPARE {
 						e.db.ReleaseLocks(request)
+						e.removePreparedOnlySequenceNum(i)
 					} else {
-						log.Infof("[Executor] adding to prepared only sequence number", i)
+						log.Infof("[Executor] adding prepared only sequence number %d", i)
 						e.addPreparedOnlySequenceNum(i)
 					}
 					result = utils.BoolToInt64(success)
@@ -119,7 +142,9 @@ executeLoop:
 				}
 
 				// Add to executed log
-				e.stateLog.SetExecuted(i)
+				for _, p := range phases {
+					e.stateLog.SetExecuted(i, p)
+				}
 				e.dedupTable.AddResult(i, request.Sender, request.Timestamp, result)
 				log.Infof("[Executor] Executed sequence number %d, %s", i, utils.LoggingString(request))
 
