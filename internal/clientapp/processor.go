@@ -18,9 +18,8 @@ const (
 )
 
 // ProcessTransaction processes a transaction with retries and updates the leader node if leader changes
-func ProcessTransaction(workerID int64, t *bankpb.Transaction, nodeMap map[string]*models.Node, leaderNode string, timestamp int64) (*bankpb.TransactionResponse, error) {
+func ProcessTransaction(ctx context.Context, workerID int64, t *bankpb.Transaction, nodeMap map[string]*models.Node, leaderNode string, timestamp int64) (*bankpb.TransactionResponse, error) {
 	// Create a TransactionRequest with timestamp (uid) and sender
-	// timestamp := time.Now().UnixMilli()
 	request := &bankpb.TransactionRequest{
 		Transaction: t,
 		Timestamp:   timestamp,
@@ -41,7 +40,7 @@ retryLoop:
 				defer wg.Done()
 				var response *bankpb.TransactionResponse
 				var err error
-				response, err = node.BankClient.TransferRequest(context.Background(), request)
+				response, err = node.BankClient.TransferRequest(ctx, request)
 				if err != nil {
 					// log.Errorf("Error sending request to leader node: %v", err)
 					return
@@ -55,7 +54,7 @@ retryLoop:
 					defer wg.Done()
 					var response *bankpb.TransactionResponse
 					var err error
-					response, err = node.BankClient.TransferRequest(context.Background(), request)
+					response, err = node.BankClient.TransferRequest(ctx, request)
 					if err != nil {
 						// log.Errorf("Error sending request to node: %v", err)
 						return
@@ -65,8 +64,15 @@ retryLoop:
 			}
 		}
 
-		// Wait for response or timeout
+		// Wait for response or timeout or context done
 		select {
+		case <-ctx.Done():
+			go func() {
+				wg.Wait()
+				close(responseCh)
+			}()
+			log.Warnf("Worker %d: %s <- context done", workerID, utils.LoggingString(request))
+			return nil, errors.New("context done")
 		case <-time.After(clientTimeout):
 			go func() {
 				wg.Wait()

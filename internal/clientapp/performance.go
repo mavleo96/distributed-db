@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
+	log "github.com/sirupsen/logrus"
 )
 
 // PerformanceMetrics is a struct that contains the performance metrics of the system.
@@ -34,6 +35,7 @@ type LatencyStats struct {
 
 // Start starts the performance metrics.
 func (p *PerformanceMetrics) Start() bool {
+	log.Infof("PerformanceMetrics: Starting performance metrics")
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
 	if p.started && p.stopped {
@@ -55,6 +57,7 @@ func (p *PerformanceMetrics) Start() bool {
 
 // Stop stops the performance metrics.
 func (p *PerformanceMetrics) Stop() bool {
+	log.Infof("PerformanceMetrics: Stopping performance metrics")
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
 	if !p.started {
@@ -139,6 +142,7 @@ func (p *PerformanceMetrics) Latency() (LatencyStats, error) {
 
 // Reset resets the performance metrics.
 func (p *PerformanceMetrics) Reset() {
+	log.Infof("PerformanceMetrics: Resetting performance metrics")
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
 	p.started = false

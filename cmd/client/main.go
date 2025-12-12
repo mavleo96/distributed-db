@@ -190,6 +190,7 @@ interactionLoop:
 			changes := reshard.ComputeChangesInPartitionMapping(shardMap, newShardMap)
 			fmt.Println("Changes in partition mapping:", changes)
 		case "reset":
+			resetCh <- true
 			performanceMetrics.Reset()
 			clientapp.SendResetCommand(masterNodeMap, initBalance)
 		case "skip":

@@ -14,12 +14,6 @@ import (
 
 // Coordinator is the main function that runs the test set loop
 func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[int64]string, testSetCh chan TestSet, resetCh chan bool, performanceMetrics *PerformanceMetrics) {
-	// Convert cluster map to node map
-	masterNodeMap, err := appconfig.ClusterMapToMasterNodeMap(clusterMap)
-	if err != nil {
-		log.Fatal(err)
-	}
-
 	// Initialize leader node for each cluster
 	leaderMutex := sync.RWMutex{}
 	leaderNodes := make(map[string]string)
@@ -30,9 +24,13 @@ func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNo
 	timestampMap := make(map[int64]int64)
 	log.Infof("Main: Leader nodes: %v", leaderNodes)
 
+	activeCountMutex := sync.Mutex{}
+	activeCount := int64(0)
+
+	signalCh := make(chan int64)
+
 	// Process transaction function
-	process := func(workerID int64, data any) (any, error) {
-		t := data.(*bankpb.Transaction)
+	process := func(funcCtx context.Context, workerID int64, t *bankpb.Transaction) {
 		sender := t.Sender
 
 		// Identify cluster and leader node
@@ -54,10 +52,10 @@ func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNo
 
 		// Process transaction
 		timeStart := time.Now()
-		response, err := ProcessTransaction(workerID, t, cluster, leaderNode, timestamp)
+		response, err := ProcessTransaction(funcCtx, workerID, t, cluster, leaderNode, timestamp)
 		if err != nil {
 			log.Errorf("Error processing transaction: %v", err)
-			return nil, err
+			return
 		}
 		timeEnd := time.Now()
 		latency := timeEnd.Sub(timeStart)
@@ -68,36 +66,40 @@ func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNo
 		leaderNode = leaderNodes[clusterID]
 		leaderMutex.RUnlock()
 		if leaderNode == response.B.NodeID {
-			return response, nil
+			signalCh <- workerID
+			return
 		}
 		leaderMutex.Lock()
 		leaderNodes[clusterID] = response.B.NodeID
 		log.Warnf("Worker %d: Leader node updated to %s for cluster %s", workerID, response.B.NodeID, clusterID)
 		leaderMutex.Unlock()
-		return response, nil
+		signalCh <- workerID
 	}
-
-	// Create a worker pool
-	workerPool := NewWorkerPool(workers, process)
-	workerPool.Start()
-	defer workerPool.Close()
 
 	// Initialize transaction list index and index
 	var testSet TestSet
 	var currTransactionListIndex int
-	var currTransactionIndex int
+	var nextTransactionIndex int
+	var testSetCtx context.Context
+	var testSetCancel context.CancelFunc
 
 assignLoop:
 	for {
 		select {
 		case <-ctx.Done():
 			log.Info("Main: Coordinator context done")
+			testSetCancel()
 			return
 
 		case <-resetCh:
+			// performanceMetrics.Stop()
 			log.Info("Main: Coordinator received reset signal")
+			testSetCancel()
+			activeCountMutex.Lock()
+			activeCount = 0
+			activeCountMutex.Unlock()
 			currTransactionListIndex = 0
-			currTransactionIndex = 0
+			nextTransactionIndex = 0
 
 			// Reset leader map
 			leaderMutex.Lock()
@@ -111,91 +113,91 @@ assignLoop:
 			timestampMap = make(map[int64]int64)
 			timestampMutex.Unlock()
 
-			// Stop and reset all workers
-			workerPool.Stop()
-			workerPool.Start()
-
 		case testSet = <-testSetCh:
 			log.Infof("Main: Test set %d started", testSet.SetNumber)
 			currTransactionListIndex = 0
-			currTransactionIndex = 0
+			nextTransactionIndex = 0
 			currTransactionList := testSet.TransactionsLists[currTransactionListIndex]
 			performanceMetrics.Start()
+			testSetCtx, testSetCancel = context.WithCancel(ctx)
 
-			// Send transactions to idle workers
 			for {
-				// If all transactions are assigned, go to assignLoop
-				if currTransactionIndex == len(currTransactionList) {
-					continue assignLoop
+				// Assign next transaction to idle worker
+				if nextTransactionIndex < len(currTransactionList) {
+					if activeCount >= workers {
+						continue assignLoop
+					} else {
+						activeCountMutex.Lock()
+						// log.Infof("Main: Assigning transaction %d to worker 0", nextTransactionIndex)
+						go process(testSetCtx, 0, currTransactionList[nextTransactionIndex])
+						activeCount++
+						activeCountMutex.Unlock()
+					}
+					nextTransactionIndex++
+				} else { // if all assigned, perform override
+					if currTransactionListIndex+1 < len(testSet.TransactionsLists) {
+						// log.Infof("Main: current transaction list index: %d, length: %d", currTransactionListIndex, len(testSet.TransactionsLists))
+						performOverrideOperation(clusterMap, testSet.Overrides[currTransactionListIndex])
+						currTransactionListIndex++
+						nextTransactionIndex = 0
+						currTransactionList = testSet.TransactionsLists[currTransactionListIndex]
+					} else { // if all transaction lists are completed, go to assignLoop
+						continue assignLoop
+					}
 				}
-				// Atomically find idle worker and get its channel
-				_, workerCh, ok := workerPool.AssignWork()
-				if !ok {
-					// No idle workers available
-					continue assignLoop
-				}
-				transaction := currTransactionList[currTransactionIndex]
-				// log.Infof("Main: Sending %d <- %s", workerID, transaction)
-				workerCh <- transaction
-				currTransactionIndex++
 			}
 
-		case <-workerPool.GetSignalCh():
+		// case <-workerPool.GetSignalCh():
+		case wid := <-signalCh:
+			activeCountMutex.Lock()
+			activeCount--
+			// log.Infof("Main: Coordinator received signal from worker: %d, active count: %d", wid, activeCount)
+			activeCountMutex.Unlock()
 			// log.Infof("Main: Coordinator received signal from worker: %d", wid)
+			// log.Infof("Main: current transaction list index: %d, length: %d", currTransactionListIndex, len(testSet.TransactionsLists))
 			currTransactionList := testSet.TransactionsLists[currTransactionListIndex]
 
-			// If all transactions are assigned, go to assignLoop
-			if currTransactionIndex == len(currTransactionList) {
-				// Wait for all workers to complete
-				if workerPool.GetActiveCount() > 0 {
-					// log.Infof("Main: %d workers are still active", workerPool.GetActiveCount())
+			if nextTransactionIndex < len(currTransactionList) {
+				if activeCount >= workers {
 					continue assignLoop
+				} else {
+					activeCountMutex.Lock()
+					go process(testSetCtx, wid, currTransactionList[nextTransactionIndex])
+					activeCount++
+					activeCountMutex.Unlock()
 				}
-				// log.Info("Main: All workers completed")
-
-				// If all transaction lists are completed, go to assignLoop and wait for next test set
-				if currTransactionListIndex+1 == len(testSet.TransactionsLists) {
-					log.Infof("Main: Test set %d completed", testSet.SetNumber)
-					performanceMetrics.Stop()
-					continue assignLoop
-				}
-
-				// Perform Override Operation
-				override := testSet.Overrides[currTransactionListIndex]
-				log.Infof("Main: Performing override operation: %s(%s)", override.OverrideType, override.TargetNodeID)
-				switch override.OverrideType {
-				case "fail":
-					FailNode(masterNodeMap[override.TargetNodeID])
-				case "recover":
-					RecoverNode(masterNodeMap[override.TargetNodeID])
-				case "leader fail":
-					LeaderFail(clusterMap[override.TargetClusterID])
-				}
-
-				// Increment transaction list index and reset transaction index
-				currTransactionListIndex++
-				currTransactionIndex = 0
-				currTransactionList = testSet.TransactionsLists[currTransactionListIndex]
+				nextTransactionIndex++
 			}
 
-			// Send transactions to idle workers
-			for {
-				// If all transactions are assigned, go to assignLoop
-				if currTransactionIndex == len(currTransactionList) {
-					// log.Infof("Main: All transactions are assigned to workers")
-					continue assignLoop
+			if currTransactionListIndex+1 < len(testSet.TransactionsLists) {
+				performOverrideOperation(clusterMap, testSet.Overrides[currTransactionListIndex])
+				currTransactionListIndex++
+				nextTransactionIndex = 0
+			} else {
+				activeCountMutex.Lock()
+				if activeCount == 0 {
+					performanceMetrics.Stop()
 				}
-				// Atomically find idle worker and get its channel
-				_, workerCh, ok := workerPool.AssignWork()
-				if !ok {
-					// log.Infof("Main: No idle workers found")
-					continue assignLoop
-				}
-				transaction := currTransactionList[currTransactionIndex]
-				// log.Infof("Main: Sending %d <- %s", workerID, transaction)
-				workerCh <- transaction
-				currTransactionIndex++
+				activeCountMutex.Unlock()
+				continue assignLoop
 			}
 		}
+	}
+}
+
+func performOverrideOperation(clusterMap models.ClusterNodeMap, override Override) {
+	time.Sleep(clientTimeout)
+	masterNodeMap, err := appconfig.ClusterMapToMasterNodeMap(clusterMap)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Infof("Main: Performing override operation: %s(%s)", override.OverrideType, override.TargetNodeID)
+	switch override.OverrideType {
+	case "fail":
+		FailNode(masterNodeMap[override.TargetNodeID])
+	case "recover":
+		RecoverNode(masterNodeMap[override.TargetNodeID])
+	case "leader fail":
+		LeaderFail(clusterMap[override.TargetClusterID])
 	}
 }

@@ -104,6 +104,11 @@ retryLoop:
 
 // CommitPhaseRequest handles the commit phase request
 func (s *TwoPCServer) CommitPhaseRequest(ctx context.Context, req *twopcpb.TwoPCCommitMessage) (*twopcpb.TwoPCAckMessage, error) {
+	// Check if node is alive
+	if !s.config.GetAlive() {
+		log.Warnf("[TwoPCCommitPhaseRequest] Node %s is not alive", s.id)
+		return nil, status.Errorf(codes.Unavailable, "not alive")
+	}
 	// Check if self is the leader
 	if !s.paxosServer.IsLeader() {
 		log.Warnf("[TwoPCCommitPhaseRequest] Node %s is not leader", s.id)

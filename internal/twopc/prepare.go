@@ -103,6 +103,11 @@ retryLoop:
 
 // PreparePhaseRequest handles the prepare phase request
 func (s *TwoPCServer) PreparePhaseRequest(ctx context.Context, req *twopcpb.TwoPCPrepareMessage) (*twopcpb.TwoPCPrepareResponse, error) {
+	// Check if node is alive
+	if !s.config.GetAlive() {
+		log.Warnf("[TwoPCPreparePhaseRequest] Node %s is not alive", s.id)
+		return nil, status.Errorf(codes.Unavailable, "not alive")
+	}
 	// Check if self is the leader
 	if !s.paxosServer.IsLeader() {
 		log.Warnf("[TwoPCPreparePhaseRequest] Node %s is not leader", s.id)

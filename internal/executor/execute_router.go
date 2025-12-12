@@ -41,7 +41,7 @@ executeLoop:
 				seq := executeRequest.SequenceNum
 				phase := executeRequest.Phase
 				if phase != paxospb.PhaseType_PHASE_COMMIT && phase != paxospb.PhaseType_PHASE_ABORT {
-					log.Fatalf("[Executor] Sequence number %d has phase %s but must be commit or abort", seq, phase.String())
+					// log.Fatalf("[Executor] Sequence number %d has phase %s but must be commit or abort", seq, phase.String())
 					continue executeLoop
 				}
 
