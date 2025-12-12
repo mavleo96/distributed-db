@@ -29,6 +29,7 @@ func (s *BankServer) InterClusterRequestHandler(req *bankpb.TransactionRequest) 
 	if !s.DB.AcquireLocks(req) {
 		return errors.New("locks not acquired")
 	}
+	// TODO: there could a race condition here if the balance is changed between the time the locks are acquired and the time the balance is checked
 	// 2. Check balance
 	balances, err := s.DB.GetBalances([]int64{req.Transaction.Sender})
 	if err != nil {
@@ -125,6 +126,7 @@ func (s *BankServer) ForwardToLeaderHandler(req *bankpb.TransactionRequest, curr
 
 	// TODO: Temporary logic; IGNORE IF REQUEST IS READ
 	if req.Transaction.Type == bankpb.Type_TYPE_READ {
+		s.PaxosServer.GetTimer().StartIfNotRunning()
 		log.Warnf("[ForwardToLeaderHandler] Ignored read request %s", utils.LoggingString(req))
 		return status.Errorf(codes.Aborted, "read request")
 	}
