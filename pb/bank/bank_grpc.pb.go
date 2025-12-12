@@ -37,6 +37,8 @@ const (
 	BankNode_PrintDB_FullMethodName             = "/pb.BankNode/PrintDB"
 	BankNode_PrintStatus_FullMethodName         = "/pb.BankNode/PrintStatus"
 	BankNode_PrintView_FullMethodName           = "/pb.BankNode/PrintView"
+	BankNode_BenchmarkRPC_FullMethodName        = "/pb.BankNode/BenchmarkRPC"
+	BankNode_BenchmarkReadRPC_FullMethodName    = "/pb.BankNode/BenchmarkReadRPC"
 )
 
 // BankNodeClient is the client API for BankNode service.
@@ -59,6 +61,8 @@ type BankNodeClient interface {
 	PrintDB(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*AccountBalances, error)
 	PrintStatus(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	PrintView(ctx context.Context, in *PrintRequestMessage, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	BenchmarkRPC(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*TransactionResponse, error)
+	BenchmarkReadRPC(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*TransactionResponse, error)
 }
 
 type bankNodeClient struct {
@@ -213,6 +217,24 @@ func (c *bankNodeClient) PrintView(ctx context.Context, in *PrintRequestMessage,
 	return out, nil
 }
 
+func (c *bankNodeClient) BenchmarkRPC(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*TransactionResponse, error) {
+	out := new(TransactionResponse)
+	err := c.cc.Invoke(ctx, BankNode_BenchmarkRPC_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *bankNodeClient) BenchmarkReadRPC(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*TransactionResponse, error) {
+	out := new(TransactionResponse)
+	err := c.cc.Invoke(ctx, BankNode_BenchmarkReadRPC_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // BankNodeServer is the server API for BankNode service.
 // All implementations must embed UnimplementedBankNodeServer
 // for forward compatibility
@@ -233,6 +255,8 @@ type BankNodeServer interface {
 	PrintDB(context.Context, *PrintRequestMessage) (*AccountBalances, error)
 	PrintStatus(context.Context, *PrintRequestMessage) (*emptypb.Empty, error)
 	PrintView(context.Context, *PrintRequestMessage) (*emptypb.Empty, error)
+	BenchmarkRPC(context.Context, *TransactionRequest) (*TransactionResponse, error)
+	BenchmarkReadRPC(context.Context, *TransactionRequest) (*TransactionResponse, error)
 	mustEmbedUnimplementedBankNodeServer()
 }
 
@@ -287,6 +311,12 @@ func (UnimplementedBankNodeServer) PrintStatus(context.Context, *PrintRequestMes
 }
 func (UnimplementedBankNodeServer) PrintView(context.Context, *PrintRequestMessage) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PrintView not implemented")
+}
+func (UnimplementedBankNodeServer) BenchmarkRPC(context.Context, *TransactionRequest) (*TransactionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BenchmarkRPC not implemented")
+}
+func (UnimplementedBankNodeServer) BenchmarkReadRPC(context.Context, *TransactionRequest) (*TransactionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BenchmarkReadRPC not implemented")
 }
 func (UnimplementedBankNodeServer) mustEmbedUnimplementedBankNodeServer() {}
 
@@ -589,6 +619,42 @@ func _BankNode_PrintView_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BankNode_BenchmarkRPC_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransactionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).BenchmarkRPC(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_BenchmarkRPC_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).BenchmarkRPC(ctx, req.(*TransactionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BankNode_BenchmarkReadRPC_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransactionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).BenchmarkReadRPC(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_BenchmarkReadRPC_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).BenchmarkReadRPC(ctx, req.(*TransactionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // BankNode_ServiceDesc is the grpc.ServiceDesc for BankNode service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -659,6 +725,14 @@ var BankNode_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PrintView",
 			Handler:    _BankNode_PrintView_Handler,
+		},
+		{
+			MethodName: "BenchmarkRPC",
+			Handler:    _BankNode_BenchmarkRPC_Handler,
+		},
+		{
+			MethodName: "BenchmarkReadRPC",
+			Handler:    _BankNode_BenchmarkReadRPC_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

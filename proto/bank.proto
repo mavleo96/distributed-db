@@ -29,6 +29,9 @@ service BankNode {
     rpc PrintDB (PrintRequestMessage) returns (AccountBalances);
     rpc PrintStatus (PrintRequestMessage) returns (google.protobuf.Empty);
     rpc PrintView (PrintRequestMessage) returns (google.protobuf.Empty);
+
+    rpc BenchmarkRPC (TransactionRequest) returns (TransactionResponse);
+    rpc BenchmarkReadRPC (TransactionRequest) returns (TransactionResponse);
 }
 
 message AccountMapping {
@@ -53,10 +56,19 @@ message PrintRequestMessage {
 
 message TransactionResponse {
     BallotNumber b = 1;
-    // string nodeID = 1;
     int64 timestamp = 2;
     int64 sender = 3;
     int64 result = 4;
+
+    // For compatibality with ycsb benchmarking
+    map<string, bytes> resultData = 5;         // Field-value map for read operations
+    repeated ScanResult scanResults = 6;       // Multiple results for scan operations
+    string error = 7;                          // Error message if operation failed
+}
+
+// ScanResult represents a single scan result
+message ScanResult {
+    map<string, bytes> fields = 1;
 }
 
 // ---------- TransactionRequest ----------
@@ -74,6 +86,14 @@ message Transaction {
     int64 sender = 2;
     int64 receiver = 3;
     int64 amount = 4;
+
+    // For compatibality with ycsb benchmarking
+    string table = 5;
+    string key = 6;
+    map<string, bytes> values = 7;
+    repeated string fields = 8;
+    string startKey = 9;
+    int64 scanCount = 10;
 }
 
 // ---------- Type Parameter ----------
@@ -83,4 +103,9 @@ enum Type {
     TYPE_NOOP = 1;
     TYPE_READ = 2;
     TYPE_SEND = 3;
+    TYPE_YCSB_READ = 4;
+    TYPE_YCSB_SCAN = 5;
+    TYPE_YCSB_WRITE = 6;
+    TYPE_YSCB_UPDATE = 7;
+    TYPE_YCSB_DELETE = 8;
 }

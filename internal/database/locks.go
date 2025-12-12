@@ -38,6 +38,14 @@ func (lm *LockManager) DeleteLocks(accountIDs []int64) {
 
 // AcquireLocks acquires the lock for the given transaction.
 func (lm *LockManager) AcquireLocks(req *bankpb.TransactionRequest) bool {
+	t := req.Transaction
+	// Skip locking for YCSB transaction types
+	if t.Type == bankpb.Type_TYPE_YCSB_WRITE || t.Type == bankpb.Type_TYPE_YSCB_UPDATE ||
+		t.Type == bankpb.Type_TYPE_YCSB_DELETE || t.Type == bankpb.Type_TYPE_YCSB_READ ||
+		t.Type == bankpb.Type_TYPE_YCSB_SCAN {
+		return true
+	}
+
 	lm.mu.Lock()
 	defer lm.mu.Unlock()
 	hash := utils.To32Byte(crypto.DigestAny(req))
@@ -45,7 +53,6 @@ func (lm *LockManager) AcquireLocks(req *bankpb.TransactionRequest) bool {
 		return true
 	}
 
-	t := req.Transaction
 	accountIDs := []int64{}
 	locksInMap := utils.Keys(lm.locks)
 	if slices.Contains(locksInMap, t.Sender) {
@@ -78,6 +85,14 @@ func (lm *LockManager) AcquireLocks(req *bankpb.TransactionRequest) bool {
 
 // ReleaseLocks releases the locks for the given transaction.
 func (lm *LockManager) ReleaseLocks(req *bankpb.TransactionRequest) {
+	t := req.Transaction
+	// Skip unlocking for YCSB transaction types
+	if t.Type == bankpb.Type_TYPE_YCSB_WRITE || t.Type == bankpb.Type_TYPE_YSCB_UPDATE ||
+		t.Type == bankpb.Type_TYPE_YCSB_DELETE || t.Type == bankpb.Type_TYPE_YCSB_READ ||
+		t.Type == bankpb.Type_TYPE_YCSB_SCAN {
+		return
+	}
+
 	lm.mu.Lock()
 	defer lm.mu.Unlock()
 	hash := utils.To32Byte(crypto.DigestAny(req))

@@ -113,6 +113,8 @@ executeLoop:
 				// Execute transaction
 				request := e.stateLog.GetRequest(i)
 				var result int64
+				var benchmarkResult any
+				var err error
 				switch request.Transaction.Type {
 				case bankpb.Type_TYPE_SEND:
 					t := request.Transaction
@@ -136,6 +138,11 @@ executeLoop:
 				case bankpb.Type_TYPE_NOOP:
 					log.Warnf("[Executor] Sequence number %d is noop", i)
 					result = 0
+				case bankpb.Type_TYPE_YSCB_UPDATE, bankpb.Type_TYPE_YCSB_WRITE, bankpb.Type_TYPE_YCSB_DELETE, bankpb.Type_TYPE_YCSB_SCAN:
+					benchmarkResult, err = e.ExecuteBenchmarkTransaction(request)
+					if err != nil {
+						log.Warn(err)
+					}
 				default:
 					log.Fatalf("[Executor] Unknown transaction type: %s", request.Transaction.Type)
 					result = -1
@@ -145,10 +152,16 @@ executeLoop:
 				for _, p := range phases {
 					e.stateLog.SetExecuted(i, p)
 				}
+
 				// Don't update result if only prepare phase
 				if phase != paxospb.PhaseType_PHASE_PREPARE {
 					log.Infof("[Executor] Adding result to dedup table for sequence number %d, sender %d, timestamp %d, result %d", i, request.Sender, request.Timestamp, result)
 					e.dedupTable.AddResult(i, request.Sender, request.Timestamp, result)
+
+					// Add benchmark result to dedup table
+					if request.Transaction.Type == bankpb.Type_TYPE_YCSB_WRITE || request.Transaction.Type == bankpb.Type_TYPE_YSCB_UPDATE || request.Transaction.Type == bankpb.Type_TYPE_YCSB_DELETE || request.Transaction.Type == bankpb.Type_TYPE_YCSB_SCAN {
+						e.dedupTable.AddBenchmarkResult(i, request.Sender, request.Timestamp, benchmarkResult)
+					}
 				}
 				log.Infof("[Executor] Executed sequence number %d, %s", i, utils.LoggingString(request))
 

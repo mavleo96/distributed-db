@@ -123,6 +123,10 @@ func (d *Database) ReleaseAllLocks() {
 	d.lm.ReleaseAllLocks()
 }
 
+func (d *Database) CreateLocks(accountIDs []int64) {
+	d.lm.CreateLocks(accountIDs)
+}
+
 // Builder methods
 
 // Reset resets the database by setting the initial balance for all accounts to the given value.
