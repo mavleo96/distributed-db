@@ -16,7 +16,6 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/appconfig"
 	"github.com/mavleo96/2pc-mavleo96/internal/clientapp"
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
-	"github.com/mavleo96/2pc-mavleo96/internal/reshard"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 )
@@ -75,6 +74,7 @@ func main() {
 	clusterIDs := utils.Keys(clusterMap)
 	slices.Sort(clusterIDs)
 	shardMap := make(map[int64]string)
+	shardMapMutex := sync.RWMutex{} // Protect shardMap for thread-safe access
 	balances := make(map[int64]int64)
 	accountsPerCluster := numAccounts / len(clusterIDs)
 	for i, accountID := range utils.Range(1, int64(numAccounts)+1) {
@@ -92,7 +92,7 @@ func main() {
 	performanceMetrics := clientapp.CreatePerformanceMetrics()
 	wg := sync.WaitGroup{}
 	wg.Go(func() {
-		clientapp.Coordinator(ctx, workers, clusterMap, shardMap, testSetCh, resetCh, performanceMetrics)
+		clientapp.Coordinator(ctx, workers, clusterMap, shardMap, &shardMapMutex, testSetCh, resetCh, performanceMetrics)
 	})
 
 	// Main interaction loop
@@ -147,7 +147,9 @@ interactionLoop:
 		case "print log", "log":
 			clientapp.SendPrintLogCommand(masterNodeMap, testSetIndex+1)
 		case "print balance", "balance":
+			shardMapMutex.RLock()
 			clusterID := shardMap[arg]
+			shardMapMutex.RUnlock()
 			nodeMap := clusterMap[clusterID]
 			balances, err := clientapp.SendPrintBalanceCommand(nodeMap, testSetIndex+1, arg)
 			if err != nil {
@@ -171,7 +173,7 @@ interactionLoop:
 				log.Warnf("Error sending print db command: %v", err)
 				continue interactionLoop
 			}
-			prettyPrintDBState(dbState, modifiedAccounts, clusterMap, shardMap)
+			prettyPrintDBState(dbState, modifiedAccounts, clusterMap, shardMap, &shardMapMutex)
 		case "print status", "status":
 			clientapp.SendPrintStatusCommand(masterNodeMap, testSetIndex+1, 0)
 		case "print view", "view":
@@ -186,9 +188,11 @@ interactionLoop:
 				continue interactionLoop
 			}
 			flattenedTransactions := flattenTransactionsList(testSets[testSetIndex].TransactionsLists)
-			newShardMap := reshard.Reshard(shardMap, flattenedTransactions)
-			changes := reshard.ComputeChangesInPartitionMapping(shardMap, newShardMap)
-			fmt.Println("Changes in partition mapping:", changes)
+			err := clientapp.PerformResharding(shardMap, &shardMapMutex, masterNodeMap, flattenedTransactions, testSetIndex)
+			if err != nil {
+				log.Errorf("Resharding failed: %v", err)
+				continue interactionLoop
+			}
 		case "reset":
 			resetCh <- true
 			performanceMetrics.Reset()
@@ -265,7 +269,7 @@ func printAccountBalancesForCluster(clusterID string, nodeIDs []string, accountI
 	fmt.Println("")
 }
 
-func prettyPrintDBState(dbState map[string]map[int64]int64, modifiedAccounts []int64, clusterMap models.ClusterNodeMap, shardMap map[int64]string) {
+func prettyPrintDBState(dbState map[string]map[int64]int64, modifiedAccounts []int64, clusterMap models.ClusterNodeMap, shardMap map[int64]string, shardMapMutex *sync.RWMutex) {
 	// Sort cluster IDs for consistent output
 	clusterIDs := utils.Keys(clusterMap)
 	slices.Sort(clusterIDs)
@@ -278,7 +282,10 @@ func prettyPrintDBState(dbState map[string]map[int64]int64, modifiedAccounts []i
 		// Get accounts that belong to this cluster
 		var clusterAccounts []int64
 		for _, accountID := range modifiedAccounts {
-			if shardMap[accountID] == clusterID {
+			shardMapMutex.RLock()
+			accountClusterID := shardMap[accountID]
+			shardMapMutex.RUnlock()
+			if accountClusterID == clusterID {
 				clusterAccounts = append(clusterAccounts, accountID)
 			}
 		}

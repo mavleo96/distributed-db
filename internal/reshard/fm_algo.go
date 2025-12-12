@@ -15,9 +15,28 @@ type moveRecord struct {
 }
 
 // Optimize the partition mapping P using the FM algorithm for n-times.
+// Stops early if no improvement is made in consecutive passes.
 func Optimize(h *HyperGraph, P map[int64]string, groupIds []string, n int) map[int64]string {
-	for range n {
+	prevCut := computeCut(h, P)
+	noImprovementCount := 0
+	maxNoImprovement := 3 // Stop after 3 passes with no improvement
+
+	for i := 0; i < n; i++ {
 		P = singlePassFMAlgo(h, P, groupIds)
+		currentCut := computeCut(h, P)
+
+		if currentCut < prevCut {
+			// Improvement made, reset counter
+			noImprovementCount = 0
+			prevCut = currentCut
+		} else {
+			// No improvement
+			noImprovementCount++
+			if noImprovementCount >= maxNoImprovement {
+				// Early termination
+				break
+			}
+		}
 	}
 	return P
 }
@@ -33,6 +52,27 @@ func singlePassFMAlgo(h *HyperGraph, P map[int64]string, groupIds []string) map[
 	// compute initial cut
 	currentCut := computeCut(h, Pcopy)
 
+	// Track partition sizes for balance constraints
+	partSizes := make(map[string]int)
+	for _, part := range Pcopy {
+		partSizes[part]++
+	}
+
+	// Calculate target partition size (equal distribution)
+	totalVertices := len(Pcopy)
+	var targetSize, maxSize, minSize int
+	if len(groupIds) > 0 {
+		targetSize = totalVertices / len(groupIds)
+		// Allow 2% imbalance tolerance
+		maxSize = int(float64(targetSize) * 1.02)
+		minSize = int(float64(targetSize) * 0.98)
+	} else {
+		// No partitions, no balance constraints needed
+		targetSize = totalVertices
+		maxSize = totalVertices
+		minSize = 0
+	}
+
 	locked := make(map[int64]bool)
 	bestTarget := make(map[int64]string)
 	bestGain := make(map[int64]int)
@@ -42,6 +82,36 @@ func singlePassFMAlgo(h *HyperGraph, P map[int64]string, groupIds []string) map[
 	// build initial gains
 	gb := newGainBuckets()
 	for v := range h.Vertices {
+		// Only consider vertices that appear in at least one edge (transaction)
+		// Vertices with no edges should stay in their original partition
+		if len(h.Vertices[v]) == 0 {
+			// Lock vertices with no edges - they don't participate in transactions
+			locked[v] = true
+			continue
+		}
+		// Only consider vertices that are in cross-partition edges
+		// (edges that span multiple partitions benefit from resharding)
+		hasCrossPartitionEdge := false
+		for _, eid := range h.Vertices[v] {
+			edge, ok := h.Edges[eid]
+			if !ok {
+				continue
+			}
+			// Check if this edge spans multiple partitions
+			edgeParts := utils.NewSet[string]()
+			for _, u := range edge.Vertices {
+				edgeParts.Add(Pcopy[u])
+			}
+			if edgeParts.Len() > 1 {
+				hasCrossPartitionEdge = true
+				break
+			}
+		}
+		if !hasCrossPartitionEdge {
+			// Vertex is only in intra-partition edges, no need to move
+			locked[v] = true
+			continue
+		}
 		best_t, best_g := computeBestTargetGainForVertex(v, h, Pcopy, groupIds, partCounts)
 		bestTarget[v] = best_t
 		bestGain[v] = best_g
@@ -77,9 +147,31 @@ func singlePassFMAlgo(h *HyperGraph, P map[int64]string, groupIds []string) map[
 			continue
 		}
 
+		// Check balance constraints before allowing move
+		// Allow moves that improve balance (from large to small partition)
+		// Block moves that worsen balance significantly
+		newSourceSize := partSizes[oldPart] - 1
+		newTargetSize := partSizes[t] + 1
+
+		// Block if target would exceed max size
+		if newTargetSize > maxSize {
+			locked[v] = true
+			continue
+		}
+		// Block if source would go below min size AND target is already at or above target size
+		// (unless source is already too large, in which case allow the move)
+		if newSourceSize < minSize && partSizes[t] >= targetSize && partSizes[oldPart] <= maxSize {
+			locked[v] = true
+			continue
+		}
+
 		// commit move v: oldPart -> t
 		Pcopy[v] = t
 		locked[v] = true
+
+		// Update partition sizes
+		partSizes[oldPart]--
+		partSizes[t]++
 
 		// update per-edge counts & compute cut delta
 		delta := 0
@@ -167,6 +259,9 @@ func singlePassFMAlgo(h *HyperGraph, P map[int64]string, groupIds []string) map[
 		}
 		// revert mapping
 		Pcopy[m.Vertex] = m.From
+		// revert partition sizes
+		partSizes[m.To]--
+		partSizes[m.From]++
 		// revert currentCut
 		currentCut -= m.Delta
 	}

@@ -13,7 +13,7 @@ import (
 )
 
 // Coordinator is the main function that runs the test set loop
-func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[int64]string, testSetCh chan TestSet, resetCh chan bool, performanceMetrics *PerformanceMetrics) {
+func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNodeMap, shardMap map[int64]string, shardMapMutex *sync.RWMutex, testSetCh chan TestSet, resetCh chan bool, performanceMetrics *PerformanceMetrics) {
 	// Initialize leader node for each cluster
 	leaderMutex := sync.RWMutex{}
 	leaderNodes := make(map[string]string)
@@ -34,8 +34,9 @@ func Coordinator(ctx context.Context, workers int64, clusterMap models.ClusterNo
 		sender := t.Sender
 
 		// Identify cluster and leader node
-		// TODO: concurrent map access violation
+		shardMapMutex.RLock()
 		clusterID := shardMap[sender]
+		shardMapMutex.RUnlock()
 		cluster := clusterMap[clusterID]
 		leaderMutex.RLock()
 		leaderNode := leaderNodes[clusterID]

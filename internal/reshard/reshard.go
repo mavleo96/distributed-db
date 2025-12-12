@@ -8,15 +8,16 @@ import (
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 )
 
-const N = 100
+const N = 10 // Reduced from 100 for better performance
 
 func CreateReshardingInputs(shardMap map[int64]string, transactions []*bankpb.Transaction) (*HyperGraph, []string) {
 	// Unique partitions
 	partitions := utils.NewSet(utils.Values(shardMap)...)
 
-	// Convert transactions to edges
-	edges := make([][]int64, 0)
-	weights := make([]int, 0)
+	// Convert transactions to edges using map for O(1) lookup
+	edgeMap := make(map[string]int) // key: edge string representation, value: weight
+	edgeList := make([][]int64, 0)
+
 	for _, transaction := range transactions {
 		edge := make([]int64, 0)
 		switch transaction.Type {
@@ -29,18 +30,24 @@ func CreateReshardingInputs(shardMap map[int64]string, transactions []*bankpb.Tr
 			continue
 		}
 		slices.Sort(edge)
-		found := false
-		for i, e := range edges {
-			if slices.Equal(e, edge) {
-				found = true
-				weights[i]++
-				break
-			}
+
+		// Create a string key for the edge
+		key := edgeKey(edge)
+		edgeMap[key]++
+
+		// Only add to list if this is the first occurrence
+		if edgeMap[key] == 1 {
+			edgeList = append(edgeList, edge)
 		}
-		if !found {
-			edges = append(edges, edge)
-			weights = append(weights, 1)
-		}
+	}
+
+	// Convert map to edges and weights arrays
+	edges := make([][]int64, 0, len(edgeList))
+	weights := make([]int, 0, len(edgeList))
+	for _, edge := range edgeList {
+		key := edgeKey(edge)
+		edges = append(edges, edge)
+		weights = append(weights, edgeMap[key])
 	}
 
 	// Vertices
@@ -55,12 +62,26 @@ func CreateReshardingInputs(shardMap map[int64]string, transactions []*bankpb.Tr
 
 // Reshard creates a new shard map by optimizing the given shard map for the given transactions.
 func Reshard(shardMap map[int64]string, transactions []*bankpb.Transaction) map[int64]string {
+	if len(transactions) == 0 {
+		// No transactions, return a copy of the original shard map
+		newShardMap := make(map[int64]string)
+		for k, v := range shardMap {
+			newShardMap[k] = v
+		}
+		return newShardMap
+	}
+
 	h, groupIds := CreateReshardingInputs(shardMap, transactions)
-	fmt.Println("Group IDs:", groupIds)
-	fmt.Println("Hypergraph:", h)
-	fmt.Println("Shard map:", shardMap)
 	newShardMap := Optimize(h, shardMap, groupIds, N)
-	fmt.Printf("New shard map: %v\n", newShardMap)
+
+	// Ensure all vertices from original shardMap are preserved
+	// (in case some weren't processed by the algorithm)
+	for vertex, partition := range shardMap {
+		if _, exists := newShardMap[vertex]; !exists {
+			newShardMap[vertex] = partition
+		}
+	}
+
 	return newShardMap
 }
 
@@ -73,4 +94,16 @@ func ComputeChangesInPartitionMapping(oldShardMap map[int64]string, newShardMap 
 		}
 	}
 	return changes
+}
+
+// edgeKey creates a string key from an edge for use in maps
+func edgeKey(edge []int64) string {
+	if len(edge) == 0 {
+		return ""
+	}
+	key := fmt.Sprintf("%d", edge[0])
+	for i := 1; i < len(edge); i++ {
+		key += fmt.Sprintf(",%d", edge[i])
+	}
+	return key
 }

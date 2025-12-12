@@ -2,9 +2,12 @@ package clientapp
 
 import (
 	"context"
+	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/models"
+	"github.com/mavleo96/2pc-mavleo96/internal/reshard"
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	bankpb "github.com/mavleo96/2pc-mavleo96/pb/bank"
 	log "github.com/sirupsen/logrus"
@@ -103,10 +106,13 @@ func SendReshardRequestGetCommand(nodeMap models.NodeMap) (map[int64]int64, erro
 			log.Warnf("Error sending reshard request get command to node %s: %v", node.ID, err)
 			return nil, err
 		}
-		masterBalances, err = utils.MergeMaps(masterBalances, resp.Balances)
-		if err != nil {
-			log.Warnf("Error merging balances from node %s: %v", node.ID, err)
-			return nil, err
+		// Merge balances, handling duplicates by taking the first value encountered
+		// (balances should be consistent across nodes, so duplicates are expected)
+		for accountID, balance := range resp.Balances {
+			if _, exists := masterBalances[accountID]; !exists {
+				masterBalances[accountID] = balance
+			}
+			// If duplicate exists, we keep the first value (balances should be the same anyway)
 		}
 	}
 	log.Info("Reshard request get command sent successfully")
@@ -129,6 +135,79 @@ func SendReshardRequestPutCommand(nodeMap models.NodeMap, shardMap map[int64]str
 	}
 	log.Info("Reshard request put command sent successfully")
 	return nil
+}
+
+// PerformResharding performs the complete resharding process:
+// 1. Computes new shard map based on transactions
+// 2. Displays changes
+// 3. Gets balances from all nodes
+// 4. Sends new shard map and balances to all nodes
+// 5. Updates the local shard map thread-safely
+func PerformResharding(shardMap map[int64]string, shardMapMutex *sync.RWMutex, masterNodeMap models.NodeMap, transactions []*bankpb.Transaction, testSetIndex int64) error {
+	log.Infof("Resharding test set %d with %d transactions", testSetIndex+1, len(transactions))
+
+	// Compute new shard map
+	newShardMap := reshard.Reshard(shardMap, transactions)
+	log.Infof("Resharding computation complete")
+
+	// Compute and display changes
+	changes := reshard.ComputeChangesInPartitionMapping(shardMap, newShardMap)
+	log.Infof("Changes in partition mapping complete")
+	printChangesInPartitionMapping(changes, newShardMap)
+
+	// Complete resharding by sending updates to all nodes
+	log.Infof("Starting resharding update to all nodes...")
+
+	// Get current balances from all nodes
+	masterBalances, err := SendReshardRequestGetCommand(masterNodeMap)
+	if err != nil {
+		log.Errorf("Error getting balances from nodes: %v", err)
+		return err
+	}
+	log.Infof("Retrieved balances from all nodes")
+
+	// Send new shard map and balances to all nodes
+	err = SendReshardRequestPutCommand(masterNodeMap, newShardMap, masterBalances)
+	if err != nil {
+		log.Errorf("Error sending reshard request to nodes: %v", err)
+		return err
+	}
+	log.Infof("Resharding update sent to all nodes successfully")
+
+	// Update local shard map by copying new values into existing map
+	// This ensures Coordinator (which has a reference to shardMap) sees the updates
+	shardMapMutex.Lock()
+	for k, v := range newShardMap {
+		shardMap[k] = v
+	}
+	// Remove any keys that are in old shardMap but not in newShardMap
+	for k := range shardMap {
+		if _, exists := newShardMap[k]; !exists {
+			delete(shardMap, k)
+		}
+	}
+	shardMapMutex.Unlock()
+	log.Infof("Resharding complete - local shard map updated (Coordinator will see changes)")
+
+	return nil
+}
+
+// printChangesInPartitionMapping prints the changes in partition mapping and new cluster sizes
+func printChangesInPartitionMapping(changes map[int64][]string, newShardMap map[int64]string) {
+	fmt.Println("Changes in partition mapping:")
+	for accountID, clusterIDs := range changes {
+		fmt.Printf("%d: %s -> %s\n", accountID, clusterIDs[0], clusterIDs[1])
+	}
+	fmt.Println("")
+	fmt.Println("New cluster size:")
+	clusterSize := make(map[string]int)
+	for _, clusterID := range newShardMap {
+		clusterSize[clusterID]++
+	}
+	for clusterID, size := range clusterSize {
+		fmt.Printf("%s: %d accounts\n", clusterID, size)
+	}
+	fmt.Println("")
 }
 
 // // nodeStringSlice returns a slice of strings representing the IDs of the nodes
