@@ -124,12 +124,12 @@ func (s *BankServer) ForwardToLeaderHandler(req *bankpb.TransactionRequest, curr
 	// Logger: Add received transaction request
 	s.logger.AddReceivedTransactionRequest(req)
 
-	// TODO: Temporary logic; IGNORE IF REQUEST IS READ
-	if req.Transaction.Type == bankpb.Type_TYPE_READ {
-		s.PaxosServer.GetTimer().StartIfNotRunning()
-		log.Warnf("[ForwardToLeaderHandler] Ignored read request %s", utils.LoggingString(req))
-		return status.Errorf(codes.Aborted, "read request")
-	}
+	// // TODO: Temporary logic; IGNORE IF REQUEST IS READ
+	// if req.Transaction.Type == bankpb.Type_TYPE_READ {
+	// 	s.PaxosServer.GetTimer().StartIfNotRunning()
+	// 	log.Warnf("[ForwardToLeaderHandler] Ignored read request %s", utils.LoggingString(req))
+	// 	return status.Errorf(codes.Aborted, "read request")
+	// }
 
 	// Start timer if request is not already accepted
 	if sequenceNum == 0 || s.PaxosServer.GetStateLog().GetPendingCount() > 0 {
@@ -145,4 +145,23 @@ func (s *BankServer) ForwardToLeaderHandler(req *bankpb.TransactionRequest, curr
 	}(currentBallotNumber.NodeID, req)
 
 	return status.Errorf(codes.Aborted, "not leader; forwarded to leader")
+}
+
+func (s *BankServer) ForwardReadToLeaderHandler(req *bankpb.TransactionRequest, currentBallotNumber *cpb.BallotNumber) error {
+	leader := currentBallotNumber.NodeID
+	s.PaxosServer.GetTimer().StartIfNotRunning()
+
+	log.Infof("[ForwardReadToLeaderHandler] Forwarding read request %s to leader %s", utils.LoggingString(req), leader)
+	resp, err := s.peers[leader].BankClient.ForwardReadRequest(context.Background(), req)
+	if err != nil {
+		return err
+	}
+	if !resp.Value {
+		log.Warnf("[ForwardReadToLeaderHandler] Forward read request %s to leader %s failed", utils.LoggingString(req), leader)
+		return status.Errorf(codes.Aborted, "forward read request failed")
+	}
+	log.Infof("[ForwardReadToLeaderHandler] Forward read request %s to leader %s successful", utils.LoggingString(req), leader)
+	s.PaxosServer.GetTimer().StopIfRunning()
+
+	return nil
 }

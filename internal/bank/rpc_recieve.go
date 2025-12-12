@@ -9,6 +9,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
 // ForwardRequest handles the forward request and forwards it to the leader
@@ -58,4 +59,18 @@ func (s *BankServer) ForwardRequest(ctx context.Context, req *bankpb.Transaction
 	// }
 
 	return &emptypb.Empty{}, nil
+}
+
+// ForwardReadRequest handles the forward read request and forwards it to the leader
+func (s *BankServer) ForwardReadRequest(ctx context.Context, req *bankpb.TransactionRequest) (*wrapperspb.BoolValue, error) {
+	if !s.config.GetAlive() {
+		log.Warnf("[ForwardReadRequest] Node %s is not alive", s.ID)
+		return nil, status.Errorf(codes.Unavailable, "node not alive")
+	}
+	if !s.PaxosServer.IsLeader() {
+		log.Warnf("[ForwardReadRequest] Node %s is not leader", s.ID)
+		return nil, status.Errorf(codes.Unavailable, "not leader")
+	}
+
+	return &wrapperspb.BoolValue{Value: true}, nil
 }

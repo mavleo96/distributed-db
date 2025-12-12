@@ -23,6 +23,7 @@ const _ = grpc.SupportPackageIsVersion7
 const (
 	BankNode_TransferRequest_FullMethodName     = "/pb.BankNode/TransferRequest"
 	BankNode_ForwardRequest_FullMethodName      = "/pb.BankNode/ForwardRequest"
+	BankNode_ForwardReadRequest_FullMethodName  = "/pb.BankNode/ForwardReadRequest"
 	BankNode_InitAccountsRequest_FullMethodName = "/pb.BankNode/InitAccountsRequest"
 	BankNode_ReshardRequestGet_FullMethodName   = "/pb.BankNode/ReshardRequestGet"
 	BankNode_ReshardRequestPut_FullMethodName   = "/pb.BankNode/ReshardRequestPut"
@@ -44,6 +45,7 @@ const (
 type BankNodeClient interface {
 	TransferRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*TransactionResponse, error)
 	ForwardRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	ForwardReadRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*wrapperspb.BoolValue, error)
 	InitAccountsRequest(ctx context.Context, in *AccountMapping, opts ...grpc.CallOption) (*wrapperspb.BoolValue, error)
 	ReshardRequestGet(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*AccountBalances, error)
 	ReshardRequestPut(ctx context.Context, in *AccountMapping, opts ...grpc.CallOption) (*wrapperspb.BoolValue, error)
@@ -79,6 +81,15 @@ func (c *bankNodeClient) TransferRequest(ctx context.Context, in *TransactionReq
 func (c *bankNodeClient) ForwardRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, BankNode_ForwardRequest_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *bankNodeClient) ForwardReadRequest(ctx context.Context, in *TransactionRequest, opts ...grpc.CallOption) (*wrapperspb.BoolValue, error) {
+	out := new(wrapperspb.BoolValue)
+	err := c.cc.Invoke(ctx, BankNode_ForwardReadRequest_FullMethodName, in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -208,6 +219,7 @@ func (c *bankNodeClient) PrintView(ctx context.Context, in *PrintRequestMessage,
 type BankNodeServer interface {
 	TransferRequest(context.Context, *TransactionRequest) (*TransactionResponse, error)
 	ForwardRequest(context.Context, *TransactionRequest) (*emptypb.Empty, error)
+	ForwardReadRequest(context.Context, *TransactionRequest) (*wrapperspb.BoolValue, error)
 	InitAccountsRequest(context.Context, *AccountMapping) (*wrapperspb.BoolValue, error)
 	ReshardRequestGet(context.Context, *emptypb.Empty) (*AccountBalances, error)
 	ReshardRequestPut(context.Context, *AccountMapping) (*wrapperspb.BoolValue, error)
@@ -233,6 +245,9 @@ func (UnimplementedBankNodeServer) TransferRequest(context.Context, *Transaction
 }
 func (UnimplementedBankNodeServer) ForwardRequest(context.Context, *TransactionRequest) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ForwardRequest not implemented")
+}
+func (UnimplementedBankNodeServer) ForwardReadRequest(context.Context, *TransactionRequest) (*wrapperspb.BoolValue, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ForwardReadRequest not implemented")
 }
 func (UnimplementedBankNodeServer) InitAccountsRequest(context.Context, *AccountMapping) (*wrapperspb.BoolValue, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method InitAccountsRequest not implemented")
@@ -318,6 +333,24 @@ func _BankNode_ForwardRequest_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(BankNodeServer).ForwardRequest(ctx, req.(*TransactionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BankNode_ForwardReadRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransactionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BankNodeServer).ForwardReadRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BankNode_ForwardReadRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BankNodeServer).ForwardReadRequest(ctx, req.(*TransactionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -570,6 +603,10 @@ var BankNode_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ForwardRequest",
 			Handler:    _BankNode_ForwardRequest_Handler,
+		},
+		{
+			MethodName: "ForwardReadRequest",
+			Handler:    _BankNode_ForwardReadRequest_Handler,
 		},
 		{
 			MethodName: "InitAccountsRequest",

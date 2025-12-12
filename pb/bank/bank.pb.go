@@ -508,10 +508,11 @@ const file_bank_proto_rawDesc = "" +
 	"\tTYPE_NULL\x10\x00\x12\r\n" +
 	"\tTYPE_NOOP\x10\x01\x12\r\n" +
 	"\tTYPE_READ\x10\x02\x12\r\n" +
-	"\tTYPE_SEND\x10\x032\xce\a\n" +
+	"\tTYPE_SEND\x10\x032\x98\b\n" +
 	"\bBankNode\x12B\n" +
 	"\x0fTransferRequest\x12\x16.pb.TransactionRequest\x1a\x17.pb.TransactionResponse\x12@\n" +
-	"\x0eForwardRequest\x12\x16.pb.TransactionRequest\x1a\x16.google.protobuf.Empty\x12E\n" +
+	"\x0eForwardRequest\x12\x16.pb.TransactionRequest\x1a\x16.google.protobuf.Empty\x12H\n" +
+	"\x12ForwardReadRequest\x12\x16.pb.TransactionRequest\x1a\x1a.google.protobuf.BoolValue\x12E\n" +
 	"\x13InitAccountsRequest\x12\x12.pb.AccountMapping\x1a\x1a.google.protobuf.BoolValue\x12@\n" +
 	"\x11ReshardRequestGet\x12\x16.google.protobuf.Empty\x1a\x13.pb.AccountBalances\x12C\n" +
 	"\x11ReshardRequestPut\x12\x12.pb.AccountMapping\x1a\x1a.google.protobuf.BoolValue\x12E\n" +
@@ -567,36 +568,38 @@ var file_bank_proto_depIdxs = []int32{
 	0,  // 5: pb.Transaction.type:type_name -> pb.Type
 	6,  // 6: pb.BankNode.TransferRequest:input_type -> pb.TransactionRequest
 	6,  // 7: pb.BankNode.ForwardRequest:input_type -> pb.TransactionRequest
-	1,  // 8: pb.BankNode.InitAccountsRequest:input_type -> pb.AccountMapping
-	12, // 9: pb.BankNode.ReshardRequestGet:input_type -> google.protobuf.Empty
-	1,  // 10: pb.BankNode.ReshardRequestPut:input_type -> pb.AccountMapping
-	13, // 11: pb.BankNode.ReconfigureNode:input_type -> google.protobuf.BoolValue
-	3,  // 12: pb.BankNode.ResetNode:input_type -> pb.ResetRequestMessage
-	12, // 13: pb.BankNode.LeaderFail:input_type -> google.protobuf.Empty
-	12, // 14: pb.BankNode.Fail:input_type -> google.protobuf.Empty
-	12, // 15: pb.BankNode.Recover:input_type -> google.protobuf.Empty
-	4,  // 16: pb.BankNode.PrintLog:input_type -> pb.PrintRequestMessage
-	4,  // 17: pb.BankNode.PrintBalance:input_type -> pb.PrintRequestMessage
-	4,  // 18: pb.BankNode.PrintDB:input_type -> pb.PrintRequestMessage
-	4,  // 19: pb.BankNode.PrintStatus:input_type -> pb.PrintRequestMessage
-	4,  // 20: pb.BankNode.PrintView:input_type -> pb.PrintRequestMessage
-	5,  // 21: pb.BankNode.TransferRequest:output_type -> pb.TransactionResponse
-	12, // 22: pb.BankNode.ForwardRequest:output_type -> google.protobuf.Empty
-	13, // 23: pb.BankNode.InitAccountsRequest:output_type -> google.protobuf.BoolValue
-	2,  // 24: pb.BankNode.ReshardRequestGet:output_type -> pb.AccountBalances
-	13, // 25: pb.BankNode.ReshardRequestPut:output_type -> google.protobuf.BoolValue
-	12, // 26: pb.BankNode.ReconfigureNode:output_type -> google.protobuf.Empty
-	12, // 27: pb.BankNode.ResetNode:output_type -> google.protobuf.Empty
-	12, // 28: pb.BankNode.LeaderFail:output_type -> google.protobuf.Empty
-	12, // 29: pb.BankNode.Fail:output_type -> google.protobuf.Empty
-	12, // 30: pb.BankNode.Recover:output_type -> google.protobuf.Empty
-	12, // 31: pb.BankNode.PrintLog:output_type -> google.protobuf.Empty
-	14, // 32: pb.BankNode.PrintBalance:output_type -> google.protobuf.Int64Value
-	2,  // 33: pb.BankNode.PrintDB:output_type -> pb.AccountBalances
-	12, // 34: pb.BankNode.PrintStatus:output_type -> google.protobuf.Empty
-	12, // 35: pb.BankNode.PrintView:output_type -> google.protobuf.Empty
-	21, // [21:36] is the sub-list for method output_type
-	6,  // [6:21] is the sub-list for method input_type
+	6,  // 8: pb.BankNode.ForwardReadRequest:input_type -> pb.TransactionRequest
+	1,  // 9: pb.BankNode.InitAccountsRequest:input_type -> pb.AccountMapping
+	12, // 10: pb.BankNode.ReshardRequestGet:input_type -> google.protobuf.Empty
+	1,  // 11: pb.BankNode.ReshardRequestPut:input_type -> pb.AccountMapping
+	13, // 12: pb.BankNode.ReconfigureNode:input_type -> google.protobuf.BoolValue
+	3,  // 13: pb.BankNode.ResetNode:input_type -> pb.ResetRequestMessage
+	12, // 14: pb.BankNode.LeaderFail:input_type -> google.protobuf.Empty
+	12, // 15: pb.BankNode.Fail:input_type -> google.protobuf.Empty
+	12, // 16: pb.BankNode.Recover:input_type -> google.protobuf.Empty
+	4,  // 17: pb.BankNode.PrintLog:input_type -> pb.PrintRequestMessage
+	4,  // 18: pb.BankNode.PrintBalance:input_type -> pb.PrintRequestMessage
+	4,  // 19: pb.BankNode.PrintDB:input_type -> pb.PrintRequestMessage
+	4,  // 20: pb.BankNode.PrintStatus:input_type -> pb.PrintRequestMessage
+	4,  // 21: pb.BankNode.PrintView:input_type -> pb.PrintRequestMessage
+	5,  // 22: pb.BankNode.TransferRequest:output_type -> pb.TransactionResponse
+	12, // 23: pb.BankNode.ForwardRequest:output_type -> google.protobuf.Empty
+	13, // 24: pb.BankNode.ForwardReadRequest:output_type -> google.protobuf.BoolValue
+	13, // 25: pb.BankNode.InitAccountsRequest:output_type -> google.protobuf.BoolValue
+	2,  // 26: pb.BankNode.ReshardRequestGet:output_type -> pb.AccountBalances
+	13, // 27: pb.BankNode.ReshardRequestPut:output_type -> google.protobuf.BoolValue
+	12, // 28: pb.BankNode.ReconfigureNode:output_type -> google.protobuf.Empty
+	12, // 29: pb.BankNode.ResetNode:output_type -> google.protobuf.Empty
+	12, // 30: pb.BankNode.LeaderFail:output_type -> google.protobuf.Empty
+	12, // 31: pb.BankNode.Fail:output_type -> google.protobuf.Empty
+	12, // 32: pb.BankNode.Recover:output_type -> google.protobuf.Empty
+	12, // 33: pb.BankNode.PrintLog:output_type -> google.protobuf.Empty
+	14, // 34: pb.BankNode.PrintBalance:output_type -> google.protobuf.Int64Value
+	2,  // 35: pb.BankNode.PrintDB:output_type -> pb.AccountBalances
+	12, // 36: pb.BankNode.PrintStatus:output_type -> google.protobuf.Empty
+	12, // 37: pb.BankNode.PrintView:output_type -> google.protobuf.Empty
+	22, // [22:38] is the sub-list for method output_type
+	6,  // [6:22] is the sub-list for method input_type
 	6,  // [6:6] is the sub-list for extension type_name
 	6,  // [6:6] is the sub-list for extension extendee
 	0,  // [0:6] is the sub-list for field type_name

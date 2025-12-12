@@ -12,6 +12,7 @@ service BankNode {
     rpc TransferRequest (TransactionRequest) returns (TransactionResponse);
 
     rpc ForwardRequest (TransactionRequest) returns (google.protobuf.Empty);
+    rpc ForwardReadRequest (TransactionRequest) returns (google.protobuf.BoolValue);
 
     rpc InitAccountsRequest (AccountMapping) returns (google.protobuf.BoolValue);
     rpc ReshardRequestGet (google.protobuf.Empty) returns (AccountBalances);
