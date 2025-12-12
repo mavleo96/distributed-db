@@ -8,14 +8,14 @@ import (
 )
 
 const (
-	// minBackupTimeout = time.Duration(100 * time.Millisecond)
-	// maxBackupTimeout = time.Duration(200 * time.Millisecond)
-	// prepareTimeout   = time.Duration(150 * time.Millisecond)
-	// K                = 30 // check point interval
+	// minBackupTimeout = time.Duration(50 * time.Millisecond)
+	// maxBackupTimeout = time.Duration(100 * time.Millisecond)
+	// prepareTimeout   = time.Duration(75 * time.Millisecond)
+	// K                = 10 // check point interval
 	minBackupTimeout = time.Duration(300 * time.Millisecond)
-	maxBackupTimeout = time.Duration(600 * time.Millisecond)
-	prepareTimeout   = time.Duration(400 * time.Millisecond)
-	K                = 100 // check point interval
+	maxBackupTimeout = time.Duration(450 * time.Millisecond)
+	prepareTimeout   = time.Duration(200 * time.Millisecond)
+	K                = 1000 // check point interval
 )
 
 // PaxosConfig is the configuration for the server

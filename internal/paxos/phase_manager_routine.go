@@ -28,8 +28,17 @@ prepareLoop:
 
 			// If the new prepare message if from current leader, cancel timer context
 			if prepareMessageEntry.PrepareMessage.B.NodeID == pm.GetLeader() {
-				pm.CancelTimerCtx()
-				log.Infof("[PhaseTimeoutRoutine] Canceled timer context for new prepare message from current leader")
+				switch utils.CompareBallotNumbers(prepareMessageEntry.PrepareMessage.B, pm.GetBallotNumber()) {
+				case 1:
+					pm.CancelTimerCtx()
+					log.Infof("[PhaseTimeoutRoutine] Canceled timer context for new prepare message from current leader with higher ballot number")
+				case 0:
+					log.Infof("[PhaseTimeoutRoutine] New prepare message from current leader has same ballot number; continuing prepare loop")
+					continue prepareLoop
+				case -1:
+					log.Infof("[PhaseTimeoutRoutine] Older prepare message from current leader; continuing prepare loop")
+					continue prepareLoop
+				}
 			}
 
 			// Check if timer has expired

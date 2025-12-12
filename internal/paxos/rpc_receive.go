@@ -2,6 +2,7 @@ package paxos
 
 import (
 	"context"
+	"time"
 
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
@@ -98,21 +99,33 @@ func (s *PaxosServer) NewViewRequest(req *paxospb.NewViewMessage, stream paxospb
 	log.Infof("[NewViewRequest] Checkpoint was installed (installed: %t) for sequence number %d", installed, req.SequenceNum)
 
 	// Handle accept messages
+	timeStart := time.Now()
 	for _, acceptMessage := range req.AcceptLog {
+		select {
+		case <-s.phaseManager.GetTimerCtx().Done():
+			log.Warnf("[NewViewRequest] Timer context done; aborted after %d ms", time.Since(timeStart).Milliseconds())
+			return status.Error(codes.Unavailable, "timer expired")
+		default:
+		}
+
 		acceptedMessage, err := s.acceptor.AcceptRequestHandler(acceptMessage)
 		if err != nil {
-			log.Warnf("[NewViewRequest] Failed to handle accept message %v: %v", utils.LoggingString(acceptMessage), err)
+			log.Warnf("[NewViewRequest] Failed to handle accept message %v: %v; aborted after %d ms", utils.LoggingString(acceptMessage), err, time.Since(timeStart).Milliseconds())
 			return err
+		}
+		if acceptedMessage == nil {
+			continue
 		}
 
 		// Logger: Add sent accepted message
 		s.logger.AddSentAcceptedMessage(acceptedMessage)
 
 		if err := stream.Send(acceptedMessage); err != nil {
-			log.Fatal(err)
+			log.Warnf("[NewViewRequest] Failed to send accepted message %v: %v", utils.LoggingString(acceptedMessage), err)
+			return err
 		}
 	}
-	log.Infof("[NewViewRequest] Finished streaming accepts for %s", utils.LoggingString(req.B))
+	log.Infof("[NewViewRequest] Finished streaming accepts for %s in %d ms", utils.LoggingString(req.B), time.Since(timeStart).Milliseconds())
 	return nil
 }
 

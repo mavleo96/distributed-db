@@ -1,6 +1,7 @@
 package paxos
 
 import (
+	"context"
 	"io"
 	"sync"
 
@@ -22,7 +23,10 @@ func (p *Proposer) SendPrepareMessage(prepareMessage *paxospb.PrepareMessage, re
 		wg.Add(1)
 		go func(peer *models.Node) {
 			defer wg.Done()
-			ackMessage, err := peer.PaxosClient.PrepareRequest(p.serverCtx, prepareMessage)
+			// ackMessage, err := peer.PaxosClient.PrepareRequest(p.serverCtx, prepareMessage)
+			ctx, cancel := context.WithTimeout(context.Background(), prepareTimeout*5)
+			defer cancel()
+			ackMessage, err := peer.PaxosClient.PrepareRequest(ctx, prepareMessage)
 			if err != nil || ackMessage == nil {
 				log.Warnf("[SendPrepareMessage] Failed to send prepare message to peer %s: %v", peer.ID, err)
 				return
@@ -50,7 +54,8 @@ func (p *Proposer) SendNewViewMessage(newViewMessage *paxospb.NewViewMessage, re
 		wg.Add(1)
 		go func(peer *models.Node) {
 			defer wg.Done()
-			stream, err := peer.PaxosClient.NewViewRequest(p.serverCtx, newViewMessage)
+			// stream, err := peer.PaxosClient.NewViewRequest(p.serverCtx, newViewMessage)
+			stream, err := peer.PaxosClient.NewViewRequest(p.phaseManager.GetProposerCtx(), newViewMessage)
 			if err != nil {
 				log.Warnf("[SendNewViewMessage] Failed to send new view message to peer %s: %v", peer.ID, err)
 				return

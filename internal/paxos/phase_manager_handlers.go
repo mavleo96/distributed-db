@@ -42,7 +42,8 @@ func (pm *PhaseManager) PrepareQueueHandler(expiredTime time.Time) (bool, *cpb.B
 			pm.SetBallotNumber(prepareMessageEntry.PrepareMessage.B)
 			pm.SetLeader(prepareMessageEntry.PrepareMessage.B.NodeID)
 			pm.ResetTimerCtx()
-			pm.Timer.StartIfNotRunning()
+			// pm.Timer.StartIfNotRunning()
+			pm.Timer.ResetWithBackoff()
 			log.Infof("[PrepareQueueHandler] Started timer for ballot number %s", utils.LoggingString(prepareMessageEntry.PrepareMessage.B))
 
 			// Respond true on channel
@@ -72,7 +73,12 @@ func (pm *PhaseManager) PrepareRequestHandler(prepareMessage *paxospb.PrepareMes
 	pm.GetSendPrepareMessageCh() <- prepareMessageEntry
 
 	// Note: server state is already updated in PrepareQueueHandler
-	valid := <-responseCh
+	var valid bool
+	select {
+	case valid = <-responseCh:
+	case <-time.After(prepareTimeout * 5):
+		valid = false
+	}
 	if !valid {
 		log.Warnf("[PrepareRequestHandler] Prepare request rejected for ballot number %s", utils.LoggingString(prepareMessage.B))
 		return nil, errors.New("prepare request rejected for ballot number")
@@ -112,7 +118,7 @@ func (pm *PhaseManager) InitiatePrepareHandler(ballotNumber *cpb.BallotNumber) b
 collectLoop:
 	for {
 		select {
-		case <-time.After(prepareTimeout):
+		case <-time.After(prepareTimeout * 5):
 			log.Warnf("[InitiatePrepareHandler] Timer context done for ballot number %s at %d", utils.LoggingString(ballotNumber), time.Now().UnixMilli())
 			pm.CancelTimerCtx()
 			return false

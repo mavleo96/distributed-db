@@ -10,6 +10,7 @@ import (
 	"github.com/mavleo96/2pc-mavleo96/internal/utils"
 	cpb "github.com/mavleo96/2pc-mavleo96/pb/common"
 	paxospb "github.com/mavleo96/2pc-mavleo96/pb/paxos"
+	log "github.com/sirupsen/logrus"
 )
 
 // PhaseManager is the manager for the phases of the paxos algorithm
@@ -179,6 +180,7 @@ func (pm *PhaseManager) GetHighestValidPrepareMessageInLog(expiryTime time.Time)
 			valid = true
 			// Check if prepare message is expired
 			if expiryTime.Sub(prepareMessageEntry.Timestamp) > prepareTimeout {
+				log.Infof("[GetHighestValidPrepareMessageInLog] Prepare message is expired; invalidating prepare message: %s; received %d ms ago", utils.LoggingString(prepareMessageEntry.PrepareMessage.B), expiryTime.Sub(prepareMessageEntry.Timestamp).Milliseconds())
 				valid = false
 			}
 		}
@@ -190,8 +192,17 @@ func (pm *PhaseManager) GetHighestValidPrepareMessageInLog(expiryTime time.Time)
 func (pm *PhaseManager) Reset() {
 	pm.mutex.Lock()
 	defer pm.mutex.Unlock()
-	pm.b = &cpb.BallotNumber{N: 0, NodeID: "n0"}
-	pm.leader = ""
+	var newLeader string
+	switch pm.id {
+	case "n1", "n2", "n3":
+		newLeader = "n1"
+	case "n4", "n5", "n6":
+		newLeader = "n4"
+	case "n7", "n8", "n9":
+		newLeader = "n7"
+	}
+	pm.b = &cpb.BallotNumber{N: 1, NodeID: newLeader}
+	pm.leader = newLeader
 	pm.prepareMessageLog = make([]*PrepareMessageEntry, 0)
 	// // Drain channel
 	// for len(pm.sendPrepareMessageCh) > 0 {
@@ -201,19 +212,33 @@ func (pm *PhaseManager) Reset() {
 	pm.Timer.StopIfRunning()
 	pm.timerCtx, pm.timerCancel = context.WithCancel(context.Background())
 	pm.proposerCtx, pm.proposerCancel = context.WithCancel(context.Background())
-	pm.timerCancel()
-	pm.proposerCancel()
+	// pm.timerCancel()
+
+	if newLeader != pm.leader {
+		pm.proposerCancel()
+	}
 }
 
 // CreatePhaseManager creates a new phase manager instance
 func CreatePhaseManager(id string, timer *timer.SimpleTimer, stateLog *statelog.StateLog, config *PaxosConfig, checkpointer *CheckpointManager) *PhaseManager {
 	// The phase manager is created in expired state; the node that receives first transaction initiates the election
+	var leader string
+	switch id {
+	case "n1", "n2", "n3":
+		leader = "n1"
+	case "n4", "n5", "n6":
+		leader = "n4"
+	case "n7", "n8", "n9":
+		leader = "n7"
+	default:
+		leader = ""
+	}
 	pm := &PhaseManager{
 		mutex:                sync.RWMutex{},
 		id:                   id,
 		config:               config,
-		b:                    &cpb.BallotNumber{N: 0, NodeID: "n0"},
-		leader:               "",
+		b:                    &cpb.BallotNumber{N: 1, NodeID: leader},
+		leader:               leader,
 		Timer:                timer,
 		stateLog:             stateLog,
 		checkpointer:         checkpointer,
@@ -223,7 +248,9 @@ func CreatePhaseManager(id string, timer *timer.SimpleTimer, stateLog *statelog.
 	}
 	pm.ResetTimerCtx()
 	pm.ResetProposerCtx()
-	pm.CancelTimerCtx()
-	pm.CancelProposerCtx()
+	// pm.CancelTimerCtx()
+	if id != leader {
+		pm.CancelProposerCtx()
+	}
 	return pm
 }
