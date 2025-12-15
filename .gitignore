@@ -4,3 +4,6 @@ logs/**
 debug/**
 testdata/**
 .DS_Store
+
+!testdata/test1.csv
+!testdata/test_paxos.csv

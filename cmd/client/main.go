@@ -173,7 +173,7 @@ interactionLoop:
 				log.Warnf("Error sending print db command: %v", err)
 				continue interactionLoop
 			}
-			prettyPrintDBState(dbState, modifiedAccounts, clusterMap, shardMap, &shardMapMutex)
+			prettyPrintDBState(testSetIndex, dbState, modifiedAccounts, clusterMap, shardMap, &shardMapMutex)
 		case "print status", "status":
 			clientapp.SendPrintStatusCommand(masterNodeMap, testSetIndex+1, 0)
 		case "print view", "view":
@@ -269,10 +269,12 @@ func printAccountBalancesForCluster(clusterID string, nodeIDs []string, accountI
 	fmt.Println("")
 }
 
-func prettyPrintDBState(dbState map[string]map[int64]int64, modifiedAccounts []int64, clusterMap models.ClusterNodeMap, shardMap map[int64]string, shardMapMutex *sync.RWMutex) {
+func prettyPrintDBState(testSetIndex int64, dbState map[string]map[int64]int64, modifiedAccounts []int64, clusterMap models.ClusterNodeMap, shardMap map[int64]string, shardMapMutex *sync.RWMutex) {
 	// Sort cluster IDs for consistent output
 	clusterIDs := utils.Keys(clusterMap)
 	slices.Sort(clusterIDs)
+
+	fmt.Println("Printing DB for test set", testSetIndex+1)
 
 	for _, clusterID := range clusterIDs {
 		nodeMap := clusterMap[clusterID]

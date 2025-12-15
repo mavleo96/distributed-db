@@ -12,8 +12,8 @@ const (
 	// maxBackupTimeout = time.Duration(100 * time.Millisecond)
 	// prepareTimeout   = time.Duration(75 * time.Millisecond)
 	// K                = 10 // check point interval
-	minBackupTimeout = time.Duration(300 * time.Millisecond)
-	maxBackupTimeout = time.Duration(450 * time.Millisecond)
+	minBackupTimeout = time.Duration(400 * time.Millisecond)
+	maxBackupTimeout = time.Duration(500 * time.Millisecond)
 	prepareTimeout   = time.Duration(200 * time.Millisecond)
 	K                = 1000 // check point interval
 )
