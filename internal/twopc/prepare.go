@@ -18,7 +18,7 @@ import (
 
 const twoPCTimeout = 200 * time.Millisecond
 const twoPCRetryTimeout = 50 * time.Millisecond
-const twoPCMaxRetries = 3
+const twoPCMaxRetries = 10
 
 // InitiatePreparePhaseRequest initiates the prepare phase request
 func (s *TwoPCServer) InitiatePreparePhaseRequest(ctx context.Context, req *bankpb.TransactionRequest, clusterID string) (twopcpb.ResponseType, error) {
